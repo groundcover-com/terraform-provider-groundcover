@@ -106,7 +106,7 @@ output "apikey_example_creation_date" {
 - `api_key` (String, Sensitive) The generated API key. This value is only available upon creation.
 - `created_by` (String) The user who created the API key.
 - `creation_date` (String) The date the API key was created (RFC3339 format).
-- `expired_at` (String) The date the API key expired (RFC3339 format), based on the 'expiration_date' set.
+- `expired_at` (String) The date the API key expires (RFC3339 format). Null if no 'expiration_date' is set.
 - `id` (String) The unique identifier for the API key.
 - `last_active` (String) The last time the API key was active (RFC3339 format).
 - `policies` (Attributes List) Policies associated with the service account linked to this API key. (see [below for nested schema](#nestedatt--policies))

@@ -123,7 +123,7 @@ func (r *apiKeyResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 				Computed:    true,
 			},
 			"expired_at": schema.StringAttribute{
-				Description: "The date the API key expired (RFC3339 format), based on the 'expiration_date' set.",
+				Description: "The date the API key expires (RFC3339 format). Null if no 'expiration_date' is set.",
 				Computed:    true,
 			},
 			"policies": schema.ListNestedAttribute{
