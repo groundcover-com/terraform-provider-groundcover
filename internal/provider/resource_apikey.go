@@ -319,16 +319,46 @@ func (r *apiKeyResource) readApiKey(ctx context.Context, state *apiKeyResourceMo
 	}
 
 	var foundKey *models.ListAPIKeysResponseItem
+	keyFoundInList := false
 	for _, key := range apiKeys {
 		if key.ID == apiKeyId {
-			foundKey = key
+			// Need to copy the key because 'key' is a loop variable
+			tempKey := key
+			foundKey = tempKey
+			keyFoundInList = true
 			break
 		}
 	}
 
-	// The default list excludes revoked and expired keys.
+	// If not found in the initial list (active keys), try again including revoked/expired
+	if !keyFoundInList {
+		tflog.Debug(ctx, fmt.Sprintf("API Key %s not found in active list, retrying with revoked/expired", apiKeyId))
+		withRevoked := true
+		withExpired := true
+		apiKeysFiltered, errFiltered := r.client.ListApiKeys(ctx, &withRevoked, &withExpired)
+		if errFiltered != nil {
+			// If even the filtered list fails, report that error (could be permission issue)
+			diags.AddError("Error Listing Filtered API Keys", fmt.Sprintf("Could not list API keys with filters: %s", errFiltered.Error()))
+			return diags
+		}
+		for _, key := range apiKeysFiltered {
+			if key.ID == apiKeyId {
+				tempKey := key
+				foundKey = tempKey
+				break
+			}
+		}
+	}
+
+	// Check if the key was not found first
 	if foundKey == nil {
-		diags.AddWarning("API Key Not Found", fmt.Sprintf("API Key with ID %s not found, or it is revoked or expired.", apiKeyId))
+		diags.AddWarning("API Key Not Found", fmt.Sprintf("API Key with ID %s not found during list operation (checked active and filtered).", apiKeyId))
+		return diags
+	}
+
+	// The active list excludes revoked and expired keys
+	if !keyFoundInList {
+		diags.AddWarning("API Key Not Found", fmt.Sprintf("API Key with ID %s is revoked or expired and should be removed from state.", apiKeyId))
 		return diags
 	}
 
