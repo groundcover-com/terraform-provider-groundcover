@@ -1,3 +1,7 @@
+## 1.24.3
+
+* Fixed `groundcover_apikey` failing the apply and dropping the key from state when `expiration_date` is set to a future time.
+
 ## 1.24.2
 
 * Fixed `groundcover_serviceaccount` reporting a successful deletion and dropping the account from state when active API keys block deletion.
