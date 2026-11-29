@@ -337,7 +337,7 @@ func (r *apiKeyResource) readApiKey(ctx context.Context, state *apiKeyResourceMo
 	state.Id = types.StringValue(foundKey.ID)
 	state.Name = types.StringValue(foundKey.Name)
 	state.ServiceAccountId = types.StringValue(foundKey.ServiceAccountID)
-	state.Description = types.StringValue(foundKey.Description)
+	state.Description = stringOrPrior(foundKey.Description, state.Description)
 	state.CreatedBy = types.StringValue(foundKey.CreatedBy)
 	state.CreationDate = types.StringValue(foundKey.CreationDate.String())
 
