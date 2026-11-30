@@ -1,6 +1,7 @@
 ## 1.24.3
 
 * Fixed `groundcover_apikey` failing the apply and dropping the key from state when `expiration_date` is set to a future time.
+* Fixed `groundcover_apikey` failing the apply with an inconsistent result when `description` is omitted.
 
 ## 1.24.2
 

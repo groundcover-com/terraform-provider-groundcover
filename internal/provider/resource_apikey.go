@@ -123,7 +123,7 @@ func (r *apiKeyResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 				Computed:    true,
 			},
 			"expired_at": schema.StringAttribute{
-				Description: "The date the API key expired (RFC3339 format), based on the 'expiration_date' set.",
+				Description: "The date the API key expires (RFC3339 format). Null if no 'expiration_date' is set.",
 				Computed:    true,
 			},
 			"policies": schema.ListNestedAttribute{
@@ -337,7 +337,7 @@ func (r *apiKeyResource) readApiKey(ctx context.Context, state *apiKeyResourceMo
 	state.Id = types.StringValue(foundKey.ID)
 	state.Name = types.StringValue(foundKey.Name)
 	state.ServiceAccountId = types.StringValue(foundKey.ServiceAccountID)
-	state.Description = types.StringValue(foundKey.Description)
+	state.Description = stringOrPrior(foundKey.Description, state.Description)
 	state.CreatedBy = types.StringValue(foundKey.CreatedBy)
 	state.CreationDate = types.StringValue(foundKey.CreationDate.String())
 

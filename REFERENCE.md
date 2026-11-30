@@ -131,7 +131,7 @@ output "api_key_secret" {
 *   `creation_date` (String): The date the API key was created (RFC3339 format).
 *   `last_active` (String): The last time the API key was active (RFC3339 format).
 *   `revoked_at` (String): The date the API key was revoked (RFC3339 format), if applicable.
-*   `expired_at` (String): The date the API key expired (RFC3339 format), based on the `expiration_date` set.
+*   `expired_at` (String): The date the API key expires (RFC3339 format). Null if no `expiration_date` is set.
 *   `policies` (List of Objects): Policies associated with the service account linked to this API key.
     *   `uuid` (String): Policy UUID.
     *   `name` (String): Policy name.

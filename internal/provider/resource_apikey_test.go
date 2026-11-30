@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"testing"
+	"time"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/acctest"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
@@ -212,4 +213,47 @@ resource "groundcover_apikey" "test" {
   service_account_id = groundcover_serviceaccount.test_sa.id
 }
 `, name)
+}
+
+func TestAccApiKeyResource_expirationDate(t *testing.T) {
+	name := acctest.RandomWithPrefix("test-apikey-exp")
+	expiration := time.Now().UTC().Add(120 * 24 * time.Hour).Truncate(time.Second).Format(time.RFC3339)
+
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { testAccPreCheck(t) },
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				Config: testAccApiKeyResourceConfig_expirationDate(name, expiration),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("groundcover_apikey.test", "expiration_date", expiration),
+					resource.TestCheckResourceAttrSet("groundcover_apikey.test", "expired_at"),
+				),
+			},
+		},
+	})
+}
+
+func testAccApiKeyResourceConfig_expirationDate(name, expiration string) string {
+	return fmt.Sprintf(`
+resource "groundcover_policy" "test_policy" {
+  name        = "%[1]s-policy"
+  description = "Test policy for service account"
+  role = {
+    read = "read"
+  }
+}
+
+resource "groundcover_serviceaccount" "test_sa" {
+  name         = "%[1]s-sa"
+  email        = "test-%[1]s@example.com"
+  policy_uuids = [groundcover_policy.test_policy.uuid]
+}
+
+resource "groundcover_apikey" "test" {
+  name               = %[1]q
+  service_account_id = groundcover_serviceaccount.test_sa.id
+  expiration_date    = %[2]q
+}
+`, name, expiration)
 }
