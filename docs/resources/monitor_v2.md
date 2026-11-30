@@ -363,10 +363,10 @@ Required:
 
 Optional:
 
-- `data_type` (String) GCQL data type. Required when `type = "gcql"`. Supported values: `logs`, `traces`, `events`, `apm`.
+- `data_type` (String) GCQL data type. Required when `type = "gcql"`. Supported values: `logs`, `traces`, `events`, `apm`, `ingestion`, `aws_cur`, `dbm_measurements_statement`.
 - `datasource_id` (String) Optional datasource identifier for raw queries.
 - `datasource_type` (String) Metrics datasource type for MetricsQL. Defaults to `prometheus` when `type = "metricsql"`.
-- `evaluation_delay` (String) Evaluation delay as a duration from `0s` to `1h`, whole seconds only, for example `15m` or `900s`. Delays query evaluation to account for late-arriving data.
+- `evaluation_delay` (String) Evaluation delay as a non-negative duration, whole seconds only, for example `15m` or `900s`. Delays query evaluation to account for late-arriving data. The backend enforces the upper bound, and requires exactly `48h` for `data_type = "aws_cur"`.
 - `instant_rollup` (String) GCQL rollup window used to add the monitor evaluation time bucket, for example `5m` or `5 minutes`.
 - `name` (String) Query name. Defaults to `threshold_input_query`.
 - `query_type` (String) Query execution type for MetricsQL or raw SQL. Defaults to `instant`.

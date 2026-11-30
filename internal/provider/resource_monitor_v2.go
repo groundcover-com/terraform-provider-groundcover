@@ -274,10 +274,10 @@ func (r *monitorV2Resource) Schema(_ context.Context, _ resource.SchemaRequest, 
 						Required:            true,
 					},
 					"data_type": schema.StringAttribute{
-						MarkdownDescription: "GCQL data type. Required when `type = \"gcql\"`. Supported values: `logs`, `traces`, `events`, `apm`.",
+						MarkdownDescription: "GCQL data type. Required when `type = \"gcql\"`. Supported values: `logs`, `traces`, `events`, `apm`, `ingestion`, `aws_cur`, `dbm_measurements_statement`.",
 						Optional:            true,
 						Validators: []validator.String{
-							stringvalidator.OneOf("logs", "traces", "events", "apm"),
+							stringvalidator.OneOf("logs", "traces", "events", "apm", "ingestion", "aws_cur", "dbm_measurements_statement"),
 						},
 					},
 					"datasource_type": schema.StringAttribute{
@@ -306,7 +306,7 @@ func (r *monitorV2Resource) Schema(_ context.Context, _ resource.SchemaRequest, 
 						Computed:            true,
 					},
 					"evaluation_delay": schema.StringAttribute{
-						MarkdownDescription: "Evaluation delay as a duration from `0s` to `1h`, whole seconds only, for example `15m` or `900s`. Delays query evaluation to account for late-arriving data.",
+						MarkdownDescription: "Evaluation delay as a non-negative duration, whole seconds only, for example `15m` or `900s`. Delays query evaluation to account for late-arriving data. The backend enforces the upper bound, and requires exactly `48h` for `data_type = \"aws_cur\"`.",
 						Optional:            true,
 						Computed:            true,
 					},
@@ -1519,7 +1519,8 @@ func monitorV2StringPtr(value types.String) *string {
 	return &str
 }
 
-// monitorV2EvaluationDelayToSDK parses the duration string into the backend's whole-second int64 (0..3600).
+// monitorV2EvaluationDelayToSDK parses the duration string into the backend's whole-second int64.
+// The upper bound is the backend's to enforce.
 func monitorV2EvaluationDelayToSDK(value types.String, diags *diag.Diagnostics) *int64 {
 	attrPath := path.Root("query").AtName("evaluation_delay")
 	parsed, ok := monitorV2ParseDuration(value, attrPath, diags)
@@ -1531,9 +1532,9 @@ func monitorV2EvaluationDelayToSDK(value types.String, diags *diag.Diagnostics) 
 			fmt.Sprintf("`query.evaluation_delay` must be a whole number of seconds; got %q.", value.ValueString()))
 		return nil
 	}
-	if parsed < 0 || parsed > time.Hour {
+	if parsed < 0 {
 		diags.AddAttributeError(attrPath, "Invalid evaluation delay",
-			fmt.Sprintf("`query.evaluation_delay` must be between `0s` and `1h` (3600 seconds); got %q.", value.ValueString()))
+			fmt.Sprintf("`query.evaluation_delay` must not be negative; got %q.", value.ValueString()))
 		return nil
 	}
 	seconds := int64(parsed / time.Second)
