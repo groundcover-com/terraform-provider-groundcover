@@ -1,3 +1,7 @@
+## 1.24.4
+
+* The PostgreSQL monitoring example of `groundcover_dataintegration` now ignores the cloud providers' internal databases too: `ignoreDatabases` lists `azure_maintenance`, `cloudsqladmin`, `alloydbadmin` and `alloydbmetadata` beside `template0`, `template1` and `rdsadmin`
+
 ## 1.24.3
 
 * Fixed `groundcover_apikey` failing the apply and dropping the key from state when `expiration_date` is set to a future time.

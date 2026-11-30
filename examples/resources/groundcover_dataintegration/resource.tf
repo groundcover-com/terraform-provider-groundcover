@@ -790,7 +790,7 @@ resource "groundcover_dataintegration" "postgresql_dbm" {
     # supported by the server version, settings, grants, or current
     # primary/standby role are gated automatically.
     interval        = "1m"
-    ignoreDatabases = ["template0", "template1", "rdsadmin"]
+    ignoreDatabases = ["template0", "template1", "rdsadmin", "azure_maintenance", "cloudsqladmin", "alloydbadmin", "alloydbmetadata"]
     healthMetrics = {
       enabled = true
       groups = {
