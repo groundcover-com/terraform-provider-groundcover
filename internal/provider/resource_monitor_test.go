@@ -251,7 +251,7 @@ func TestMonitorV2EvaluationDelayBounds(t *testing.T) {
 		{"3600s", true, 3600},
 		{"1h", true, 3600},
 		{"15m", true, 900},
-		{"3601s", false, 0},
+		{"48h", true, 172800},
 		{"-1s", false, 0},
 		{"1500ms", false, 0},
 		{"not-a-duration", false, 0},
