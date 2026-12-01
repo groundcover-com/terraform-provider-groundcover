@@ -1,5 +1,6 @@
 ## 1.24.4
 
+* The PostgreSQL monitoring example of `groundcover_dataintegration` now ignores the cloud providers' internal databases too: `ignoreDatabases` lists `azure_maintenance`, `cloudsqladmin`, `alloydbadmin` and `alloydbmetadata` beside `template0`, `template1` and `rdsadmin`
 * `groundcover_monitor_v2`: `query.data_type` now accepts `ingestion`, `aws_cur` and `dbm_measurements_statement`.
 * `groundcover_monitor_v2`: `query.evaluation_delay` is no longer capped at `1h`; the backend enforces the upper bound and requires exactly `48h` for `aws_cur`.
 
