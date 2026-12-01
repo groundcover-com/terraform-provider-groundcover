@@ -22,6 +22,7 @@ description: |-
 ### Read-Only
 
 - `id` (String) Monitor identifier (UUID).
+- `is_provisioned` (Boolean) Whether groundcover marks the monitor as managed by Terraform (shown with a Terraform icon and locked in the UI). Set by the provider on every create and update.
 
 ## Import
 

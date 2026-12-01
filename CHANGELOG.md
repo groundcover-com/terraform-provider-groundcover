@@ -1,3 +1,7 @@
+## 1.24.5
+
+* `groundcover_monitor`, `groundcover_monitor_v2` and `groundcover_monitor_v2_json`: new read-only `is_provisioned` attribute. Monitors that groundcover doesn't mark as Terraform-managed (e.g. adopted with `terraform import`, or edited in the UI) now plan an in-place update that sets it, so they get the Terraform icon and lock on the next apply.
+
 ## 1.24.4
 
 * The PostgreSQL monitoring example of `groundcover_dataintegration` now ignores the cloud providers' internal databases too: `ignoreDatabases` lists `azure_maintenance`, `cloudsqladmin`, `alloydbadmin` and `alloydbmetadata` beside `template0`, `template1` and `rdsadmin`

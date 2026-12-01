@@ -31,8 +31,9 @@ type monitorResource struct {
 }
 
 type monitorResourceModel struct {
-	Id          types.String `tfsdk:"id"`
-	MonitorYaml types.String `tfsdk:"monitor_yaml"`
+	Id            types.String `tfsdk:"id"`
+	MonitorYaml   types.String `tfsdk:"monitor_yaml"`
+	IsProvisioned types.Bool   `tfsdk:"is_provisioned"`
 }
 
 func (r *monitorResource) Metadata(ctx context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
@@ -57,6 +58,7 @@ func (r *monitorResource) Schema(ctx context.Context, req resource.SchemaRequest
 				Required:            true,
 				PlanModifiers:       []planmodifier.String{},
 			},
+			"is_provisioned": monitorIsProvisionedAttribute(),
 		},
 	}
 }
@@ -174,6 +176,7 @@ func (r *monitorResource) Create(ctx context.Context, req resource.CreateRequest
 	// Store the user's original YAML to avoid Terraform consistency check errors
 	// The normalization will be handled in Read and ModifyPlan
 	data.MonitorYaml = types.StringValue(userInputMonitorYaml)
+	data.IsProvisioned = types.BoolValue(true)
 
 	tflog.Trace(ctx, "Created monitor resource from YAML", map[string]interface{}{"id": data.Id.ValueString()})
 
@@ -333,6 +336,12 @@ func (r *monitorResource) Read(ctx context.Context, req resource.ReadRequest, re
 	// Enhanced drift detection: compare remote state with user's original YAML
 	r.detectAndHandleDrift(ctx, &data, remoteYamlBytes)
 
+	data.IsProvisioned, err = refreshMonitorIsProvisioned(ctx, r.client, monitorId, data.IsProvisioned)
+	if err != nil {
+		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to read monitor %s details, got error: %s", monitorId, err))
+		return
+	}
+
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }
 
@@ -372,6 +381,7 @@ func (r *monitorResource) Update(ctx context.Context, req resource.UpdateRequest
 	// Store the user's original YAML to avoid Terraform consistency check errors
 	// The normalization will be handled in Read and ModifyPlan
 	updatedState.MonitorYaml = types.StringValue(userInputMonitorYaml)
+	updatedState.IsProvisioned = types.BoolValue(true)
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &updatedState)...)
 }
