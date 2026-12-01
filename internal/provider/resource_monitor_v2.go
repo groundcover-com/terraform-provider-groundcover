@@ -77,6 +77,7 @@ type monitorV2ResourceModel struct {
 	EvaluationInterval   *monitorV2EvaluationIntervalModel   `tfsdk:"evaluation_interval"`
 	Display              *monitorV2DisplayModel              `tfsdk:"display"`
 	NotificationSettings *monitorV2NotificationSettingsModel `tfsdk:"notification_settings"`
+	IsProvisioned        types.Bool                          `tfsdk:"is_provisioned"`
 }
 
 type monitorV2QueryModel struct {
@@ -179,6 +180,7 @@ func (r *monitorV2Resource) Schema(_ context.Context, _ resource.SchemaRequest, 
 					stringplanmodifier.UseStateForUnknown(),
 				},
 			},
+			"is_provisioned": monitorIsProvisionedAttribute(),
 			"title": schema.StringAttribute{
 				MarkdownDescription: "Monitor title.",
 				Required:            true,
@@ -856,6 +858,7 @@ func (r *monitorV2Resource) Create(ctx context.Context, req resource.CreateReque
 		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to read created monitor %s, got error: %s", apiResp.MonitorID, err))
 		return
 	}
+	plan.IsProvisioned = types.BoolValue(true)
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
@@ -875,6 +878,13 @@ func (r *monitorV2Resource) Read(ctx context.Context, req resource.ReadRequest, 
 			return
 		}
 		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to read monitor %s, got error: %s", id, err))
+		return
+	}
+
+	var err error
+	state.IsProvisioned, err = refreshMonitorIsProvisioned(ctx, r.client, id, state.IsProvisioned)
+	if err != nil {
+		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to read monitor %s details, got error: %s", id, err))
 		return
 	}
 
@@ -907,6 +917,7 @@ func (r *monitorV2Resource) Update(ctx context.Context, req resource.UpdateReque
 		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to read updated monitor %s, got error: %s", id, err))
 		return
 	}
+	plan.IsProvisioned = types.BoolValue(true)
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }

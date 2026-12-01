@@ -166,6 +166,7 @@ type ApiClient interface {
 	GetMonitor(ctx context.Context, id string) ([]byte, error)                            // Returns raw YAML bytes
 	UpdateMonitor(ctx context.Context, id string, req *models.UpdateMonitorRequest) error // Update response has no payload
 	DeleteMonitor(ctx context.Context, id string) error
+	GetMonitorIsProvisioned(ctx context.Context, id string) (bool, error) // GET /api/monitors/{id}/details
 
 	// Monitors V2 (typed Terraform schema backed by the monitor API).
 	CreateMonitorV2(ctx context.Context, req *models.CreateMonitorRequest) (*models.CreateMonitorResponse, error)

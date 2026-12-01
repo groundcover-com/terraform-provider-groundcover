@@ -67,6 +67,7 @@ type monitorV2JsonResourceModel struct {
 	EvaluationInterval   *monitorV2EvaluationIntervalModel       `tfsdk:"evaluation_interval"`
 	Display              *monitorV2DisplayModel                  `tfsdk:"display"`
 	NotificationSettings *monitorV2JsonNotificationSettingsModel `tfsdk:"notification_settings"`
+	IsProvisioned        types.Bool                              `tfsdk:"is_provisioned"`
 }
 
 type monitorV2JsonNotificationSettingsModel struct {
@@ -182,6 +183,7 @@ func (r *monitorV2JsonResource) Create(ctx context.Context, req resource.CreateR
 		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to read created monitor %s, got error: %s", apiResp.MonitorID, err))
 		return
 	}
+	typed.IsProvisioned = types.BoolValue(true)
 
 	result := monitorV2JsonModelFromTyped(ctx, typed, &resp.Diagnostics)
 	// connected_app_params is Optional (not Computed): the authored JSON string must round-trip
@@ -210,6 +212,13 @@ func (r *monitorV2JsonResource) Read(ctx context.Context, req resource.ReadReque
 			return
 		}
 		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to read monitor %s, got error: %s", id, err))
+		return
+	}
+
+	var err error
+	typed.IsProvisioned, err = refreshMonitorIsProvisioned(ctx, r.client, id, typed.IsProvisioned)
+	if err != nil {
+		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to read monitor %s details, got error: %s", id, err))
 		return
 	}
 
@@ -251,6 +260,7 @@ func (r *monitorV2JsonResource) Update(ctx context.Context, req resource.UpdateR
 		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to read updated monitor %s, got error: %s", id, err))
 		return
 	}
+	typed.IsProvisioned = types.BoolValue(true)
 
 	result := monitorV2JsonModelFromTyped(ctx, typed, &resp.Diagnostics)
 	result.preserveAuthoredParams(plan)
