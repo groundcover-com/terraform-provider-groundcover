@@ -1,4 +1,4 @@
-## 1.25.0
+## 1.24.4
 
 * `groundcover_monitor_v2`: `query.data_type` now accepts `ingestion`, `aws_cur` and `dbm_measurements_statement`.
 * `groundcover_monitor_v2`: `query.evaluation_delay` is no longer capped at `1h`; the backend enforces the upper bound and requires exactly `48h` for `aws_cur`.
