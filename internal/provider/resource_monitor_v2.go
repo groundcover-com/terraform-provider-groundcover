@@ -1001,6 +1001,7 @@ func buildMonitorV2UpdateRequest(ctx context.Context, plan *monitorV2ResourceMod
 		ExecutionErrorState:   monitorV2String(plan.ExecutionErrorState),
 		HideSlackPreviewGraph: monitorV2HidePreviewGraphToSDK(plan.NotificationSettings),
 		IsPaused:              monitorV2BoolPtr(plan.IsPaused),
+		IsProvisioned:         true,
 		Labels:                monitorV2StringMap(ctx, plan.Labels, &diags),
 		MeasurementType:       monitorV2String(plan.MeasurementType),
 		NoDataState:           monitorV2String(plan.NoDataState),

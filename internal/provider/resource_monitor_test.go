@@ -55,6 +55,9 @@ measurementType: state`
 	if err != nil {
 		t.Fatalf("buildUpdateMonitorRequest() error = %v", err)
 	}
+	if !updateReq.IsProvisioned {
+		t.Fatalf("buildUpdateMonitorRequest().IsProvisioned = false, want true")
+	}
 	if updateReq.Title == nil || *updateReq.Title != "Test Monitor" {
 		t.Fatalf("buildUpdateMonitorRequest().Title = %v, want Test Monitor", updateReq.Title)
 	}
@@ -76,6 +79,13 @@ func TestMonitorV2BuildCreateRequestGCQL(t *testing.T) {
 	}
 	if req.IsProvisioned == nil || !*req.IsProvisioned {
 		t.Fatalf("CreateMonitorRequest.IsProvisioned = false, want true")
+	}
+	updateReq, diags := buildMonitorV2UpdateRequest(ctx, &plan)
+	if diags.HasError() {
+		t.Fatalf("buildMonitorV2UpdateRequest() diagnostics: %v", diags)
+	}
+	if !updateReq.IsProvisioned {
+		t.Fatalf("UpdateMonitorRequest.IsProvisioned = false, want true")
 	}
 	if req.Model == nil || len(req.Model.Queries) != 1 {
 		t.Fatalf("CreateMonitorRequest.Model.Queries length = %d, want 1", len(req.Model.Queries))
