@@ -31,6 +31,9 @@ resource "groundcover_policy" "my_policy" {
     admin = "admin" # key is "read"/"write"/"admin" - value is ignored
   }
 
+  # Uncomment to allow revealing sensitive log attributes within this scope.
+  # sensitive_access = true
+
   # Optional: Define data scope restrictions
   data_scope = {
     simple = {

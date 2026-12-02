@@ -1,3 +1,7 @@
+## 1.25.0
+
+* Added `sensitive_access` to `groundcover_policy` to manage access to log attributes marked with `sensitive()`.
+
 ## 1.24.4
 
 * The PostgreSQL monitoring example of `groundcover_dataintegration` now ignores the cloud providers' internal databases too: `ignoreDatabases` lists `azure_maintenance`, `cloudsqladmin`, `alloydbadmin` and `alloydbmetadata` beside `template0`, `template1` and `rdsadmin`
