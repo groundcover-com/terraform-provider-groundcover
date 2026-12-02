@@ -7,7 +7,7 @@ Terraform provider for managing groundcover resources.
 Basic usage examples can be found in the `examples/` directory:
 
 *   **Policy Resource:** [`examples/resources/groundcover_policy/resource.tf`](./examples/resources/groundcover_policy/resource.tf)
-    *   Demonstrates how to define a `groundcover_policy` resource, including roles and data scope.
+    *   Demonstrates how to define a `groundcover_policy` resource, including roles, feature permission overrides, and data scope.
 *   **ServiceAccount Resource:** [`examples/resources/groundcover_serviceaccount/resource.tf`](./examples/resources/groundcover_serviceaccount/resource.tf)
     *   Shows how to create and manage service accounts with associated policies.
 *   **API Key Resource:** [`examples/resources/groundcover_apikey/resource.tf`](./examples/resources/groundcover_apikey/resource.tf)

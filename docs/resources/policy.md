@@ -46,6 +46,12 @@ resource "groundcover_policy" "my_policy" {
     admin = "admin" # key is "read"/"write"/"admin" - value is ignored
   }
 
+  # Override role defaults for individual features.
+  feature_permissions = {
+    monitors = "view"
+    api_keys = "no_access"
+  }
+
   # Optional: Define data scope restrictions
   data_scope = {
     simple = {
@@ -120,6 +126,7 @@ output "policy_revision_number" {
 - `claim_role` (String) SSO Role claim name used for mapping.
 - `data_scope` (Attributes) Defines the data scope restrictions for the policy. At most one of 'simple' or 'advanced' may be specified. Omitting data_scope, or providing an empty block, means no data restrictions (access to all data). (see [below for nested schema](#nestedatt--data_scope))
 - `description` (String) A description for the policy.
+- `feature_permissions` (Map of String) Feature permission overrides for the policy role. Each feature supports a subset of `no_access`, `view`, and `edit`. A configured map replaces all overrides. Use `{}` to restore role defaults for all features. Omit the attribute to preserve existing overrides.
 
 ### Read-Only
 
