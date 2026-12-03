@@ -46,6 +46,9 @@ resource "groundcover_policy" "my_policy" {
     admin = "admin" # key is "read"/"write"/"admin" - value is ignored
   }
 
+  # Uncomment to allow revealing sensitive log attributes within this scope.
+  # sensitive_access = true
+
   # Override role defaults for individual features.
   feature_permissions = {
     monitors = "view"
@@ -127,6 +130,7 @@ output "policy_revision_number" {
 - `data_scope` (Attributes) Defines the data scope restrictions for the policy. At most one of 'simple' or 'advanced' may be specified. Omitting data_scope, or providing an empty block, means no data restrictions (access to all data). (see [below for nested schema](#nestedatt--data_scope))
 - `description` (String) A description for the policy.
 - `feature_permissions` (Map of String) Feature permission overrides for the policy role. Each feature supports a subset of `no_access`, `view`, and `edit`. A configured map replaces all overrides. Use `{}` to restore role defaults for all features. Omit the attribute to preserve existing overrides.
+- `sensitive_access` (Boolean) Whether this policy can reveal log attributes marked with `sensitive()` within its data scope. Defaults to false on creation. Omit to preserve the current grant on update.
 
 ### Read-Only
 

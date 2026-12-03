@@ -1,5 +1,6 @@
 ## 1.25.0
 
+* Added `sensitive_access` to `groundcover_policy` to manage access to log attributes marked with `sensitive()`.
 * Added `feature_permissions` to `groundcover_policy`. Existing configurations preserve overrides set outside Terraform.
 
 ## 1.24.4

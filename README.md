@@ -7,7 +7,7 @@ Terraform provider for managing groundcover resources.
 Basic usage examples can be found in the `examples/` directory:
 
 *   **Policy Resource:** [`examples/resources/groundcover_policy/resource.tf`](./examples/resources/groundcover_policy/resource.tf)
-    *   Demonstrates how to define a `groundcover_policy` resource, including roles, feature permission overrides, and data scope.
+    *   Demonstrates how to define a `groundcover_policy` resource, including roles, data scope, sensitive log attribute access, and feature permission overrides.
 *   **ServiceAccount Resource:** [`examples/resources/groundcover_serviceaccount/resource.tf`](./examples/resources/groundcover_serviceaccount/resource.tf)
     *   Shows how to create and manage service accounts with associated policies.
 *   **API Key Resource:** [`examples/resources/groundcover_apikey/resource.tf`](./examples/resources/groundcover_apikey/resource.tf)
@@ -21,7 +21,7 @@ Basic usage examples can be found in the `examples/` directory:
 *   **Ingestion Key Resource:** [`examples/resources/groundcover_ingestionkey/resource.tf`](./examples/resources/groundcover_ingestionkey/resource.tf)
     *   Demonstrates how to create and manage ingestion keys for data ingestion.
 *   **Logs Pipeline Resource:** [`examples/resources/groundcover_logspipeline/resource.tf`](./examples/resources/groundcover_logspipeline/resource.tf)
-    *   Shows how to configure logs processing pipelines.
+    *   Shows how to mark log attributes with `sensitive()` and customize their mask.
 *   **Traces Pipeline Resource:** [`examples/resources/groundcover_tracespipeline/resource.tf`](./examples/resources/groundcover_tracespipeline/resource.tf)
     *   Shows how to configure traces processing pipelines.
 *   **Metrics Aggregation Resource:** [`examples/resources/groundcover_metricsaggregation/resource.tf`](./examples/resources/groundcover_metricsaggregation/resource.tf)

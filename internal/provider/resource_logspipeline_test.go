@@ -60,7 +60,7 @@ ottlRules:
   conditions:
     - container_name == "nginx"
   statements:
-    - set(attributes["test.key"], "test-value")
+    - sensitive(attributes["test.key"])
 YAML
 }
 `, testRunToken())
@@ -75,7 +75,7 @@ ottlRules:
   conditions:
     - container_name == "nginx"
   statements:
-    - set(attributes["test.key"], "test-value-updated")
+    - sensitive(attributes["test.key"], "<redacted>")
 YAML
 }
 `, testRunToken())
@@ -117,7 +117,7 @@ ottlRules:
   - conditions:
       - container_name == "nginx"
     statements:
-      - set(attributes["test.key"], "test-value")
+      - sensitive(attributes["test.key"])
     ruleName: test-rule-%[1]s
 YAML
 }
