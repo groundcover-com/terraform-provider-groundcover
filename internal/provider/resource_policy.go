@@ -50,6 +50,7 @@ type policyResourceModel struct {
 	Description     types.String `tfsdk:"description"`
 	ClaimRole       types.String `tfsdk:"claim_role"`
 	DataScope       types.Object `tfsdk:"data_scope"`
+	SensitiveAccess types.Bool   `tfsdk:"sensitive_access"`
 	RevisionNumber  types.Int64  `tfsdk:"revision_number"`
 	ReadOnly        types.Bool   `tfsdk:"read_only"`
 	Deprecated      types.Bool   `tfsdk:"deprecated"`
@@ -200,6 +201,11 @@ func (r *policyResource) Schema(ctx context.Context, req resource.SchemaRequest,
 				MarkdownDescription: "SSO Role claim name used for mapping.",
 				Optional:            true,
 			},
+			"sensitive_access": schema.BoolAttribute{
+				MarkdownDescription: "Whether this policy can reveal log attributes marked with `sensitive()` within its data scope. Defaults to false on creation. Omit to preserve the current grant on update.",
+				Optional:            true,
+				Computed:            true,
+			},
 			"data_scope": schema.SingleNestedAttribute{
 				MarkdownDescription: "Defines the data scope restrictions for the policy. At most one of 'simple' or 'advanced' may be specified. Omitting data_scope, or providing an empty block, means no data restrictions (access to all data).",
 				Optional:            true,
@@ -320,6 +326,7 @@ func (r *policyResource) Create(ctx context.Context, req resource.CreateRequest,
 	// Update state with computed values from SDK response
 	plan.ID = types.StringValue(apiResponse.UUID)
 	plan.UUID = types.StringValue(apiResponse.UUID)
+	plan.SensitiveAccess = types.BoolValue(apiResponse.SensitiveAccess)
 	plan.RevisionNumber = types.Int64Value(int64(apiResponse.RevisionNumber))
 
 	if apiResponse.ReadOnly != nil {
@@ -435,8 +442,7 @@ func (r *policyResource) Update(ctx context.Context, req resource.UpdateRequest,
 	}
 
 	// Use the current revision number from the API for the update request
-	currentRevision := int64(apiCurrentState.RevisionNumber)
-	apiRequest, diags := mapPolicyModelToApiUpdateRequest(ctx, plan, currentRevision)
+	apiRequest, diags := mapPolicyModelToApiUpdateRequest(ctx, plan, apiCurrentState)
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
 		return
@@ -507,7 +513,6 @@ func (r *policyResource) Update(ctx context.Context, req resource.UpdateRequest,
 		plan.ClaimRole = types.StringNull()
 	}
 
-	// Note: The existing mapPolicyApiResponseToModel only maps UUID and Name.
 	// Role and DataScope are more complex. If they are part of the TF schema
 	// but not the response, they must be preserved from plan/state.
 	// For example, if state.Role was set from plan, it remains.
@@ -528,7 +533,7 @@ func (r *policyResource) Update(ctx context.Context, req resource.UpdateRequest,
 	// }
 	// state.DataScope = dataScopeValue
 
-	diags = mapPolicyApiResponseToModel(ctx, *apiResponse, &plan) // This will re-map UUID and Name based on its impl.
+	diags = mapPolicyApiResponseToModel(ctx, *apiResponse, &plan)
 	resp.Diagnostics.Append(diags...)
 
 	tflog.Info(ctx, "Saving updated policy to state", map[string]any{"uuid": plan.UUID.ValueString()})
@@ -599,9 +604,10 @@ func validateDataScopeConfiguration(ctx context.Context, dataScope types.Object,
 func mapPolicyModelToApiCreateRequest(ctx context.Context, plan policyResourceModel) (*models.CreatePolicyRequest, diag.Diagnostics) {
 	var diags diag.Diagnostics
 	apiRequest := &models.CreatePolicyRequest{
-		Name:        plan.Name.ValueStringPointer(),
-		Description: plan.Description.ValueString(),
-		ClaimRole:   plan.ClaimRole.ValueString(),
+		Name:            plan.Name.ValueStringPointer(),
+		Description:     plan.Description.ValueString(),
+		ClaimRole:       plan.ClaimRole.ValueString(),
+		SensitiveAccess: plan.SensitiveAccess.ValueBool(),
 	}
 
 	// Map 'role' (sdkmodels.RoleMap is map[string]string)
@@ -635,13 +641,20 @@ func mapPolicyModelToApiCreateRequest(ctx context.Context, plan policyResourceMo
 }
 
 // mapPolicyModelToApiUpdateRequest converts Terraform model to SDK request struct for Update.
-func mapPolicyModelToApiUpdateRequest(ctx context.Context, plan policyResourceModel, revision int64) (*models.UpdatePolicyRequest, diag.Diagnostics) {
+func mapPolicyModelToApiUpdateRequest(ctx context.Context, plan policyResourceModel, current *models.Policy) (*models.UpdatePolicyRequest, diag.Diagnostics) {
 	var diags diag.Diagnostics
 	apiRequest := &models.UpdatePolicyRequest{
 		Name:            plan.Name.ValueStringPointer(),
 		Description:     plan.Description.ValueString(),
 		ClaimRole:       plan.ClaimRole.ValueString(),
-		CurrentRevision: int32(revision), // Cast int64 to int32 for SDK
+		CurrentRevision: current.RevisionNumber,
+		SensitiveAccess: plan.SensitiveAccess.ValueBool(),
+	}
+
+	// Terraform leaves an omitted computed grant unknown during an update.
+	// Preserve the grant from the same revision used for optimistic locking.
+	if plan.SensitiveAccess.IsUnknown() || plan.SensitiveAccess.IsNull() {
+		apiRequest.SensitiveAccess = current.SensitiveAccess
 	}
 
 	// Map 'role' (sdkmodels.RoleMap is map[string]string)
@@ -813,6 +826,7 @@ func mapPolicyApiResponseToModel(ctx context.Context, apiResponse models.Policy,
 
 	tflog.Debug(ctx, "Mapping SDK Policy response to Terraform model", map[string]any{"uuid": apiResponse.UUID})
 
+	state.SensitiveAccess = types.BoolValue(apiResponse.SensitiveAccess)
 	state.ID = types.StringValue(apiResponse.UUID)
 	state.UUID = types.StringValue(apiResponse.UUID)
 	if apiResponse.Name != nil {
@@ -823,7 +837,7 @@ func mapPolicyApiResponseToModel(ctx context.Context, apiResponse models.Policy,
 		// diags.AddWarning("API Response Warning", "Policy Name was unexpectedly nil in API response.")
 	}
 
-	tflog.Debug(ctx, "Successfully mapped available SDK response fields (UUID, Name) to Terraform model", map[string]any{"uuid": apiResponse.UUID})
+	tflog.Debug(ctx, "Successfully mapped SDK response fields to Terraform model", map[string]any{"uuid": apiResponse.UUID})
 	return diags
 }
 

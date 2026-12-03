@@ -46,6 +46,9 @@ resource "groundcover_policy" "my_policy" {
     admin = "admin" # key is "read"/"write"/"admin" - value is ignored
   }
 
+  # Uncomment to allow revealing sensitive log attributes within this scope.
+  # sensitive_access = true
+
   # Optional: Define data scope restrictions
   data_scope = {
     simple = {
@@ -120,6 +123,7 @@ output "policy_revision_number" {
 - `claim_role` (String) SSO Role claim name used for mapping.
 - `data_scope` (Attributes) Defines the data scope restrictions for the policy. At most one of 'simple' or 'advanced' may be specified. Omitting data_scope, or providing an empty block, means no data restrictions (access to all data). (see [below for nested schema](#nestedatt--data_scope))
 - `description` (String) A description for the policy.
+- `sensitive_access` (Boolean) Whether this policy can reveal log attributes marked with `sensitive()` within its data scope. Defaults to false on creation. Omit to preserve the current grant on update.
 
 ### Read-Only
 

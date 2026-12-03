@@ -30,9 +30,19 @@ func TestAccPolicyResource(t *testing.T) {
 				Config: testAccPolicyResourceConfig(name),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr("groundcover_policy.test", "name", name),
+					resource.TestCheckResourceAttr("groundcover_policy.test", "sensitive_access", "false"),
 					resource.TestCheckResourceAttrSet("groundcover_policy.test", "id"),
 					resource.TestCheckResourceAttrSet("groundcover_policy.test", "uuid"),
 					resource.TestCheckResourceAttr("groundcover_policy.test", "role.read", "read"),
+				),
+			},
+			// Update and Read testing
+			{
+				Config: testAccPolicyResourceConfigUpdated(updatedName, true),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("groundcover_policy.test", "name", updatedName),
+					resource.TestCheckResourceAttr("groundcover_policy.test", "role.admin", "admin"),
+					resource.TestCheckResourceAttr("groundcover_policy.test", "sensitive_access", "true"),
 				),
 			},
 			// ImportState testing
@@ -42,13 +52,14 @@ func TestAccPolicyResource(t *testing.T) {
 				ImportStateVerify:       true,
 				ImportStateVerifyIgnore: []string{"deprecated", "is_system_defined", "read_only", "revision_number", "description", "role"},
 			},
-			// Update and Read testing
+			// An unrelated edit with the grant omitted preserves existing access.
 			{
-				Config: testAccPolicyResourceConfigUpdated(updatedName),
-				Check: resource.ComposeAggregateTestCheckFunc(
-					resource.TestCheckResourceAttr("groundcover_policy.test", "name", updatedName),
-					resource.TestCheckResourceAttr("groundcover_policy.test", "role.admin", "admin"),
-				),
+				Config: testAccPolicyResourceConfig(updatedName),
+				Check:  resource.TestCheckResourceAttr("groundcover_policy.test", "sensitive_access", "true"),
+			},
+			{
+				Config: testAccPolicyResourceConfigUpdated(updatedName, false),
+				Check:  resource.TestCheckResourceAttr("groundcover_policy.test", "sensitive_access", "false"),
 			},
 			// Delete testing automatically occurs in TestCase
 		},
@@ -69,6 +80,7 @@ func TestAccPolicyResource_complex(t *testing.T) {
 					resource.TestCheckResourceAttr("groundcover_policy.test", "name", name),
 					resource.TestCheckResourceAttr("groundcover_policy.test", "role.admin", "admin"),
 					resource.TestCheckResourceAttr("groundcover_policy.test", "claim_role", "sso-test-role"),
+					resource.TestCheckResourceAttr("groundcover_policy.test", "sensitive_access", "true"),
 					resource.TestCheckResourceAttrSet("groundcover_policy.test", "data_scope.simple.operator"),
 				),
 			},
@@ -158,16 +170,17 @@ resource "groundcover_policy" "test" {
 `, name)
 }
 
-func testAccPolicyResourceConfigUpdated(name string) string {
+func testAccPolicyResourceConfigUpdated(name string, sensitiveAccess bool) string {
 	return fmt.Sprintf(`
 resource "groundcover_policy" "test" {
   name        = %[1]q
   description = "Updated test policy"
+  sensitive_access = %[2]t
   role = {
     admin = "admin"
   }
 }
-`, name)
+`, name, sensitiveAccess)
 }
 
 func testAccPolicyResourceConfigComplex(name string) string {
@@ -176,6 +189,7 @@ resource "groundcover_policy" "test" {
   name        = %[1]q
   description = "Complex test policy with data scope"
   claim_role  = "sso-test-role"
+  sensitive_access = true
   role = {
     admin = "admin"
   }
