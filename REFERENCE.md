@@ -44,6 +44,7 @@ resource "groundcover_policy" "my_policy" {
 *   `description` (String, Optional): A description for the policy.
 *   `claim_role` (String, Optional): SSO Role claim name used for mapping.
 *   `sensitive_access` (Boolean, Optional): Grants access to reveal sensitive log attributes within this policy’s data scope. Omit to preserve the current grant on update. New policies default to false.
+*   `feature_permissions` (Map of String, Optional): Per-feature overrides (`no_access`, `view`, or `edit`, depending on the feature). Omit to preserve existing overrides or set `{}` to clear them.
 *   `data_scope` (Block, Optional): Defines the data scope restrictions for the policy. At most one of `simple` or `advanced` may be specified. Omitting `data_scope`, or providing an empty block, means no data restrictions (access to all data).
     *   `simple` (Block, Optional): Applies a single set of filtering rules to all data types. A group block with the following nested arguments:
         *   `operator` (String, Required): Logical operator (`and` or `or`).
