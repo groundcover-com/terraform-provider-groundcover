@@ -843,7 +843,9 @@ func mapPolicyApiResponseToModel(ctx context.Context, apiResponse models.Policy,
 	if permissions == nil {
 		permissions = models.Permissions{}
 	}
-	state.FeaturePermissions, diags = types.MapValueFrom(ctx, types.StringType, permissions)
+	featurePermissions, permissionDiags := types.MapValueFrom(ctx, types.StringType, permissions)
+	state.FeaturePermissions = featurePermissions
+	diags.Append(permissionDiags...)
 	return diags
 }
 
