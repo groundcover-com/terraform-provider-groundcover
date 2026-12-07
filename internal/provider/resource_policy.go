@@ -16,6 +16,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/objectplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
@@ -43,17 +44,19 @@ type policyResource struct {
 
 // policyResourceModel describes the resource data model.
 type policyResourceModel struct {
-	ID              types.String `tfsdk:"id"`
-	UUID            types.String `tfsdk:"uuid"`
-	Name            types.String `tfsdk:"name"`
-	Role            types.Map    `tfsdk:"role"`
-	Description     types.String `tfsdk:"description"`
-	ClaimRole       types.String `tfsdk:"claim_role"`
-	DataScope       types.Object `tfsdk:"data_scope"`
-	RevisionNumber  types.Int64  `tfsdk:"revision_number"`
-	ReadOnly        types.Bool   `tfsdk:"read_only"`
-	Deprecated      types.Bool   `tfsdk:"deprecated"`
-	IsSystemDefined types.Bool   `tfsdk:"is_system_defined"`
+	ID                 types.String `tfsdk:"id"`
+	UUID               types.String `tfsdk:"uuid"`
+	Name               types.String `tfsdk:"name"`
+	Role               types.Map    `tfsdk:"role"`
+	FeaturePermissions types.Map    `tfsdk:"feature_permissions"`
+	Description        types.String `tfsdk:"description"`
+	ClaimRole          types.String `tfsdk:"claim_role"`
+	DataScope          types.Object `tfsdk:"data_scope"`
+	SensitiveAccess    types.Bool   `tfsdk:"sensitive_access"`
+	RevisionNumber     types.Int64  `tfsdk:"revision_number"`
+	ReadOnly           types.Bool   `tfsdk:"read_only"`
+	Deprecated         types.Bool   `tfsdk:"deprecated"`
+	IsSystemDefined    types.Bool   `tfsdk:"is_system_defined"`
 }
 
 // dataScopeModel maps the data_scope block schema.
@@ -192,6 +195,15 @@ func (r *policyResource) Schema(ctx context.Context, req resource.SchemaRequest,
 					mapvalidator.KeysAre(stringvalidator.OneOf("read", "write", "admin")),
 				},
 			},
+			"feature_permissions": schema.MapAttribute{
+				MarkdownDescription: "Feature permission overrides for the policy role. Each feature supports a subset of `no_access`, `view`, and `edit`. A configured map replaces all overrides. Use `{}` to restore role defaults for all features. Omit the attribute to preserve existing overrides.",
+				ElementType:         types.StringType,
+				Optional:            true,
+				Computed:            true,
+				Validators: []validator.Map{
+					mapvalidator.ValueStringsAre(stringvalidator.OneOf("no_access", "view", "edit")),
+				},
+			},
 			"description": schema.StringAttribute{
 				MarkdownDescription: "A description for the policy.",
 				Optional:            true,
@@ -199,6 +211,11 @@ func (r *policyResource) Schema(ctx context.Context, req resource.SchemaRequest,
 			"claim_role": schema.StringAttribute{
 				MarkdownDescription: "SSO Role claim name used for mapping.",
 				Optional:            true,
+			},
+			"sensitive_access": schema.BoolAttribute{
+				MarkdownDescription: "Whether this policy can reveal log attributes marked with `sensitive()` within its data scope. Defaults to false on creation. Omit to preserve the current grant on update.",
+				Optional:            true,
+				Computed:            true,
 			},
 			"data_scope": schema.SingleNestedAttribute{
 				MarkdownDescription: "Defines the data scope restrictions for the policy. At most one of 'simple' or 'advanced' may be specified. Omitting data_scope, or providing an empty block, means no data restrictions (access to all data).",
@@ -299,7 +316,7 @@ func (r *policyResource) Create(ctx context.Context, req resource.CreateRequest,
 		return
 	}
 
-	apiRequest, diags := mapPolicyModelToApiCreateRequest(ctx, plan)
+	apiRequest, diags := mapPolicyModelToApiCreateRequest(ctx, plan, req.Config)
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
 		return
@@ -353,23 +370,12 @@ func (r *policyResource) Create(ctx context.Context, req resource.CreateRequest,
 	} else if plan.ClaimRole.IsUnknown() {
 		plan.ClaimRole = types.StringNull()
 	}
-	// DataScope might be complex and is often handled by a dedicated mapping function.
-	// Let's assume mapPolicyApiResponseToModel or similar should be called if the full state needs refresh.
-	// For now, focusing on the problematic computed fields.
-	// A more robust solution would be to call a full "read-like" mapping here.
-	// For example:
-	// diags = mapPolicyApiResponseToModel(ctx, *apiResponse, &plan)
-	// resp.Diagnostics.Append(diags...)
-	// if resp.Diagnostics.HasError() {
-	//    return
-	// }
-	// However, mapPolicyApiResponseToModel expects a full models.Policy, and apiResponse is *models.Policy.
-
-	// Set state
-	diags = resp.State.Set(ctx, plan)
-	if diags.HasError() {
-		tflog.Error(ctx, "Failed to set state after create", map[string]any{"uuid": plan.UUID.ValueString()})
+	diags = mapPolicyApiResponseToModel(ctx, *apiResponse, &plan)
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
 	}
+	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
 
 // Read reads the policy resource configuration.
@@ -435,8 +441,7 @@ func (r *policyResource) Update(ctx context.Context, req resource.UpdateRequest,
 	}
 
 	// Use the current revision number from the API for the update request
-	currentRevision := int64(apiCurrentState.RevisionNumber)
-	apiRequest, diags := mapPolicyModelToApiUpdateRequest(ctx, plan, currentRevision)
+	apiRequest, diags := mapPolicyModelToApiUpdateRequest(ctx, plan, req.Config, apiCurrentState)
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
 		return
@@ -507,29 +512,11 @@ func (r *policyResource) Update(ctx context.Context, req resource.UpdateRequest,
 		plan.ClaimRole = types.StringNull()
 	}
 
-	// Note: The existing mapPolicyApiResponseToModel only maps UUID and Name.
-	// Role and DataScope are more complex. If they are part of the TF schema
-	// but not the response, they must be preserved from plan/state.
-	// For example, if state.Role was set from plan, it remains.
-
-	// roleMapValue, roleDiags := types.MapValueFrom(ctx, types.StringType, apiResponse.Role)
-	// diags.Append(roleDiags...)
-	// if diags.HasError() {
-	// 	tflog.Error(ctx, "Failed to map Role from SDK response", map[string]any{"uuid": apiResponse.UUID})
-	// 	return diags
-	// }
-	// state.Role = roleMapValue
-
-	// dataScopeValue, dsDiags := mapApiResponseDataScopeToState(ctx, &apiResponse.DataScope)
-	// diags.Append(dsDiags...)
-	// if diags.HasError() {
-	// 	tflog.Error(ctx, "Failed to map DataScope from SDK response", map[string]any{"uuid": apiResponse.UUID})
-	// 	return diags
-	// }
-	// state.DataScope = dataScopeValue
-
-	diags = mapPolicyApiResponseToModel(ctx, *apiResponse, &plan) // This will re-map UUID and Name based on its impl.
+	diags = mapPolicyApiResponseToModel(ctx, *apiResponse, &plan)
 	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
 
 	tflog.Info(ctx, "Saving updated policy to state", map[string]any{"uuid": plan.UUID.ValueString()})
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
@@ -595,13 +582,30 @@ func validateDataScopeConfiguration(ctx context.Context, dataScope types.Object,
 
 // --- Helper Functions for Mapping ---
 
+// Read config because the plan may contain overrides adopted from the API.
+func configuredFeaturePermissions(ctx context.Context, config tfsdk.Config) (models.Permissions, diag.Diagnostics) {
+	var configured types.Map
+	diags := config.GetAttribute(ctx, path.Root("feature_permissions"), &configured)
+	if diags.HasError() || configured.IsNull() {
+		return nil, diags
+	}
+	var permissions models.Permissions
+	diags.Append(configured.ElementsAs(ctx, &permissions, false)...)
+	return permissions, diags
+}
+
 // mapPolicyModelToApiCreateRequest converts Terraform model to SDK request struct for Create.
-func mapPolicyModelToApiCreateRequest(ctx context.Context, plan policyResourceModel) (*models.CreatePolicyRequest, diag.Diagnostics) {
-	var diags diag.Diagnostics
+func mapPolicyModelToApiCreateRequest(ctx context.Context, plan policyResourceModel, config tfsdk.Config) (*models.CreatePolicyRequest, diag.Diagnostics) {
+	permissions, diags := configuredFeaturePermissions(ctx, config)
+	if diags.HasError() {
+		return nil, diags
+	}
 	apiRequest := &models.CreatePolicyRequest{
-		Name:        plan.Name.ValueStringPointer(),
-		Description: plan.Description.ValueString(),
-		ClaimRole:   plan.ClaimRole.ValueString(),
+		FeaturePermissions: permissions,
+		Name:               plan.Name.ValueStringPointer(),
+		Description:        plan.Description.ValueString(),
+		ClaimRole:          plan.ClaimRole.ValueString(),
+		SensitiveAccess:    plan.SensitiveAccess.ValueBool(),
 	}
 
 	// Map 'role' (sdkmodels.RoleMap is map[string]string)
@@ -635,13 +639,24 @@ func mapPolicyModelToApiCreateRequest(ctx context.Context, plan policyResourceMo
 }
 
 // mapPolicyModelToApiUpdateRequest converts Terraform model to SDK request struct for Update.
-func mapPolicyModelToApiUpdateRequest(ctx context.Context, plan policyResourceModel, revision int64) (*models.UpdatePolicyRequest, diag.Diagnostics) {
-	var diags diag.Diagnostics
+func mapPolicyModelToApiUpdateRequest(ctx context.Context, plan policyResourceModel, config tfsdk.Config, current *models.Policy) (*models.UpdatePolicyRequest, diag.Diagnostics) {
+	permissions, diags := configuredFeaturePermissions(ctx, config)
+	if diags.HasError() {
+		return nil, diags
+	}
 	apiRequest := &models.UpdatePolicyRequest{
-		Name:            plan.Name.ValueStringPointer(),
-		Description:     plan.Description.ValueString(),
-		ClaimRole:       plan.ClaimRole.ValueString(),
-		CurrentRevision: int32(revision), // Cast int64 to int32 for SDK
+		FeaturePermissions: permissions,
+		Name:               plan.Name.ValueStringPointer(),
+		Description:        plan.Description.ValueString(),
+		ClaimRole:          plan.ClaimRole.ValueString(),
+		CurrentRevision:    current.RevisionNumber,
+		SensitiveAccess:    plan.SensitiveAccess.ValueBool(),
+	}
+
+	// Terraform leaves an omitted computed grant unknown during an update.
+	// Preserve the grant from the same revision used for optimistic locking.
+	if plan.SensitiveAccess.IsUnknown() || plan.SensitiveAccess.IsNull() {
+		apiRequest.SensitiveAccess = current.SensitiveAccess
 	}
 
 	// Map 'role' (sdkmodels.RoleMap is map[string]string)
@@ -813,6 +828,7 @@ func mapPolicyApiResponseToModel(ctx context.Context, apiResponse models.Policy,
 
 	tflog.Debug(ctx, "Mapping SDK Policy response to Terraform model", map[string]any{"uuid": apiResponse.UUID})
 
+	state.SensitiveAccess = types.BoolValue(apiResponse.SensitiveAccess)
 	state.ID = types.StringValue(apiResponse.UUID)
 	state.UUID = types.StringValue(apiResponse.UUID)
 	if apiResponse.Name != nil {
@@ -823,7 +839,13 @@ func mapPolicyApiResponseToModel(ctx context.Context, apiResponse models.Policy,
 		// diags.AddWarning("API Response Warning", "Policy Name was unexpectedly nil in API response.")
 	}
 
-	tflog.Debug(ctx, "Successfully mapped available SDK response fields (UUID, Name) to Terraform model", map[string]any{"uuid": apiResponse.UUID})
+	permissions := apiResponse.FeaturePermissions
+	if permissions == nil {
+		permissions = models.Permissions{}
+	}
+	featurePermissions, permissionDiags := types.MapValueFrom(ctx, types.StringType, permissions)
+	state.FeaturePermissions = featurePermissions
+	diags.Append(permissionDiags...)
 	return diags
 }
 
@@ -993,17 +1015,18 @@ func (r *policyResource) UpgradeState(ctx context.Context) map[int64]resource.St
 
 				// Initialize the upgraded state data
 				upgradedStateData := policyResourceModel{
-					ID:              priorStateData.UUID, // Set ID from UUID - this is the key migration
-					UUID:            priorStateData.UUID,
-					Name:            priorStateData.Name,
-					Role:            priorStateData.Role,
-					Description:     priorStateData.Description,
-					ClaimRole:       priorStateData.ClaimRole,
-					DataScope:       upgradedDataScope,
-					RevisionNumber:  priorStateData.RevisionNumber,
-					ReadOnly:        priorStateData.ReadOnly,
-					Deprecated:      priorStateData.Deprecated,
-					IsSystemDefined: priorStateData.IsSystemDefined,
+					ID:                 priorStateData.UUID, // Set ID from UUID - this is the key migration
+					UUID:               priorStateData.UUID,
+					Name:               priorStateData.Name,
+					Role:               priorStateData.Role,
+					FeaturePermissions: types.MapNull(types.StringType),
+					Description:        priorStateData.Description,
+					ClaimRole:          priorStateData.ClaimRole,
+					DataScope:          upgradedDataScope,
+					RevisionNumber:     priorStateData.RevisionNumber,
+					ReadOnly:           priorStateData.ReadOnly,
+					Deprecated:         priorStateData.Deprecated,
+					IsSystemDefined:    priorStateData.IsSystemDefined,
 				}
 
 				resp.Diagnostics.Append(resp.State.Set(ctx, upgradedStateData)...)

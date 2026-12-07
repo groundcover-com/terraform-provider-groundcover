@@ -9,6 +9,9 @@ import (
 	"regexp"
 	"testing"
 
+	"github.com/groundcover-com/groundcover-sdk-go/pkg/models"
+	"github.com/stretchr/testify/require"
+
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -30,9 +33,19 @@ func TestAccPolicyResource(t *testing.T) {
 				Config: testAccPolicyResourceConfig(name),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr("groundcover_policy.test", "name", name),
+					resource.TestCheckResourceAttr("groundcover_policy.test", "sensitive_access", "false"),
 					resource.TestCheckResourceAttrSet("groundcover_policy.test", "id"),
 					resource.TestCheckResourceAttrSet("groundcover_policy.test", "uuid"),
 					resource.TestCheckResourceAttr("groundcover_policy.test", "role.read", "read"),
+				),
+			},
+			// Update and Read testing
+			{
+				Config: testAccPolicyResourceConfigUpdated(updatedName, true),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("groundcover_policy.test", "name", updatedName),
+					resource.TestCheckResourceAttr("groundcover_policy.test", "role.admin", "admin"),
+					resource.TestCheckResourceAttr("groundcover_policy.test", "sensitive_access", "true"),
 				),
 			},
 			// ImportState testing
@@ -42,15 +55,111 @@ func TestAccPolicyResource(t *testing.T) {
 				ImportStateVerify:       true,
 				ImportStateVerifyIgnore: []string{"deprecated", "is_system_defined", "read_only", "revision_number", "description", "role"},
 			},
-			// Update and Read testing
+			// An unrelated edit with the grant omitted preserves existing access.
 			{
-				Config: testAccPolicyResourceConfigUpdated(updatedName),
-				Check: resource.ComposeAggregateTestCheckFunc(
-					resource.TestCheckResourceAttr("groundcover_policy.test", "name", updatedName),
-					resource.TestCheckResourceAttr("groundcover_policy.test", "role.admin", "admin"),
-				),
+				Config: testAccPolicyResourceConfig(updatedName),
+				Check:  resource.TestCheckResourceAttr("groundcover_policy.test", "sensitive_access", "true"),
+			},
+			{
+				Config: testAccPolicyResourceConfigUpdated(updatedName, false),
+				Check:  resource.TestCheckResourceAttr("groundcover_policy.test", "sensitive_access", "false"),
 			},
 			// Delete testing automatically occurs in TestCase
+		},
+	})
+}
+
+func TestAccPolicyResource_featurePermissionsUpgrade(t *testing.T) {
+	t.Setenv(resource.EnvTfAccProviderNamespace, "groundcover-com")
+	const address = "groundcover_policy.test"
+	name := acctest.RandomWithPrefix("test-policy")
+	config := func(description, overrides string) string {
+		return fmt.Sprintf(`resource "groundcover_policy" "test" {
+  name = %q
+  description = %q
+  role = { read = "read" }
+  %s
+}`, name, description, overrides)
+	}
+
+	var id string
+	var client ApiClient
+	setRemoteOverrides := func() {
+		policy, err := client.GetPolicy(t.Context(), id)
+		require.NoError(t, err)
+		_, err = client.UpdatePolicy(t.Context(), id, &models.UpdatePolicyRequest{
+			Name: policy.Name, Role: policy.Role, Description: policy.Description,
+			CurrentRevision: policy.RevisionNumber, SensitiveAccess: true,
+			FeaturePermissions: models.Permissions{"monitors": "no_access"},
+		})
+		require.NoError(t, err)
+	}
+	managed := config("updated", `feature_permissions = { monitors = "edit" }`)
+	cleared := config("updated", `feature_permissions = {}`)
+	resource.Test(t, resource.TestCase{
+		PreCheck: func() {
+			testAccPreCheck(t)
+			apiURL := os.Getenv("GROUNDCOVER_API_URL")
+			if apiURL == "" {
+				apiURL = "https://api.groundcover.com"
+			}
+			var err error
+			client, err = NewSdkClientWrapper(t.Context(), apiURL, os.Getenv("GROUNDCOVER_API_KEY"), os.Getenv("GROUNDCOVER_BACKEND_ID"))
+			require.NoError(t, err)
+		},
+		Steps: []resource.TestStep{
+			{
+				ExternalProviders: map[string]resource.ExternalProvider{
+					"groundcover": {Source: "groundcover-com/groundcover", VersionConstraint: "1.24.4"},
+				},
+				Config: config("original", ""),
+				Check: resource.TestCheckResourceAttrWith(address, "id", func(value string) error {
+					id = value
+					return nil
+				}),
+			},
+			{
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+				PreConfig:                setRemoteOverrides,
+				Config:                   config("original", ""),
+				PlanOnly:                 true,
+			},
+			{
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+				Config:                   config("updated", ""),
+				Check:                    resource.TestCheckResourceAttr(address, "feature_permissions.monitors", "no_access"),
+			},
+			{
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+				Config:                   managed,
+				Check:                    resource.TestCheckResourceAttr(address, "feature_permissions.monitors", "edit"),
+			},
+			{
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+				ResourceName:             address, ImportState: true, ImportStateVerify: true,
+				ImportStateVerifyIgnore: []string{"deprecated", "is_system_defined", "read_only", "revision_number", "description", "role"},
+			},
+			{
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+				PreConfig:                setRemoteOverrides,
+				Config:                   managed,
+				Check:                    resource.TestCheckResourceAttr(address, "feature_permissions.monitors", "edit"),
+			},
+			{
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+				Config:                   cleared,
+				Check: func(_ *terraform.State) error {
+					policy, err := client.GetPolicy(t.Context(), id)
+					if err != nil {
+						return err
+					}
+					if len(policy.FeaturePermissions) != 0 || !policy.SensitiveAccess {
+						return fmt.Errorf("clearing overrides returned permissions %v, sensitiveAccess %t", policy.FeaturePermissions, policy.SensitiveAccess)
+					}
+					return nil
+				},
+			},
+			{ProtoV6ProviderFactories: testAccProtoV6ProviderFactories, Config: cleared, PlanOnly: true},
 		},
 	})
 }
@@ -69,6 +178,8 @@ func TestAccPolicyResource_complex(t *testing.T) {
 					resource.TestCheckResourceAttr("groundcover_policy.test", "name", name),
 					resource.TestCheckResourceAttr("groundcover_policy.test", "role.admin", "admin"),
 					resource.TestCheckResourceAttr("groundcover_policy.test", "claim_role", "sso-test-role"),
+					resource.TestCheckResourceAttr("groundcover_policy.test", "sensitive_access", "true"),
+					resource.TestCheckResourceAttr("groundcover_policy.test", "feature_permissions.monitors", "view"),
 					resource.TestCheckResourceAttrSet("groundcover_policy.test", "data_scope.simple.operator"),
 				),
 			},
@@ -158,16 +269,17 @@ resource "groundcover_policy" "test" {
 `, name)
 }
 
-func testAccPolicyResourceConfigUpdated(name string) string {
+func testAccPolicyResourceConfigUpdated(name string, sensitiveAccess bool) string {
 	return fmt.Sprintf(`
 resource "groundcover_policy" "test" {
   name        = %[1]q
   description = "Updated test policy"
+  sensitive_access = %[2]t
   role = {
     admin = "admin"
   }
 }
-`, name)
+`, name, sensitiveAccess)
 }
 
 func testAccPolicyResourceConfigComplex(name string) string {
@@ -176,6 +288,8 @@ resource "groundcover_policy" "test" {
   name        = %[1]q
   description = "Complex test policy with data scope"
   claim_role  = "sso-test-role"
+  sensitive_access = true
+  feature_permissions = { monitors = "view" }
   role = {
     admin = "admin"
   }

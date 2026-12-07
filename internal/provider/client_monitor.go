@@ -73,8 +73,10 @@ func (c *SdkClientWrapper) GetMonitor(ctx context.Context, id string) ([]byte, *
 	return yaml, nil, err
 }
 
-// notFoundWithAnyBody turns any 404 into a not-found error without decoding the body: a
-// backend without the details route may answer with a body the SDK can't decode.
+// notFoundWithAnyBody turns a 404 into a not-found error without decoding the body: a
+// backend without the details route may answer with a body the SDK can't decode. The SDK
+// still picks a decoder by Content-Type first, so a 404 with a type it has no decoder for
+// (e.g. application/problem+json) fails instead of falling back.
 func notFoundWithAnyBody(op *runtime.ClientOperation) {
 	op.Reader = notFoundReader{op.Reader}
 }

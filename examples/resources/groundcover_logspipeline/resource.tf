@@ -38,6 +38,9 @@ ottlRules:
       - container_name == "nginx"
     statements:
       - set(attributes["test.key"], "test-value")
+      # The default mask is "*****". Pass a second argument to choose another.
+      - 'sensitive(attributes["email"])'
+      - 'sensitive(attributes["account_id"], "<redacted>")'
 EOT
 }
 

@@ -31,6 +31,15 @@ resource "groundcover_policy" "my_policy" {
     admin = "admin" # key is "read"/"write"/"admin" - value is ignored
   }
 
+  # Uncomment to allow revealing sensitive log attributes within this scope.
+  # sensitive_access = true
+
+  # Override role defaults for individual features.
+  feature_permissions = {
+    monitors = "view"
+    api_keys = "no_access"
+  }
+
   # Optional: Define data scope restrictions
   data_scope = {
     simple = {
