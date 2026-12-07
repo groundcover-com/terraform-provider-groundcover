@@ -52,7 +52,7 @@ func (r *skillResource) Metadata(_ context.Context, req resource.MetadataRequest
 
 func (r *skillResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		MarkdownDescription: "Manages an organizational groundcover Agent Skill. Managing organizational Skills requires an admin service account.",
+		MarkdownDescription: "Manages an organizational groundcover Agent Skill. Reads and imports require AI Agent edit. Organizational writes require Agent Configuration edit on backends with scoped Skills endpoints. Older backends require an admin service account.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{MarkdownDescription: "Skill UUID.", Computed: true, PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
 			"name": schema.StringAttribute{

@@ -268,7 +268,8 @@ type ApiClient interface {
 
 // SdkClientWrapper implements ApiClient using the Groundcover Go SDK.
 type SdkClientWrapper struct {
-	sdkClient *goclient.GroundcoverAPI
+	sdkClient                   *goclient.GroundcoverAPI
+	scopedSkillWritesMinVersion string
 }
 
 var _ ApiClient = (*SdkClientWrapper)(nil)
@@ -381,7 +382,10 @@ func NewSdkClientWrapper(ctx context.Context, baseURLStr, apiKey, backendID stri
 
 	newSdkClient := goclient.New(finalRuntimeTransport, strfmt.Default)
 
-	return &SdkClientWrapper{sdkClient: newSdkClient}, nil
+	return &SdkClientWrapper{
+		sdkClient:                   newSdkClient,
+		scopedSkillWritesMinVersion: firstScopedSkillWritesVersion,
+	}, nil
 }
 
 // statusCodeRegex extracts the HTTP status code from SDK error strings.
@@ -452,8 +456,11 @@ func handleApiError(ctx context.Context, err error, operation string, resourceId
 	}
 
 	if strings.HasSuffix(operation, "Skill") && statusCode == http.StatusForbidden {
-		tflog.Warn(ctx, "Skill operation requires an admin service account.", logFields)
-		return fmt.Errorf("managing organizational Skills requires a service account with the admin role")
+		if operation == "GetSkill" {
+			return errors.New("reading a Skill requires a service account with AI Agent edit")
+		}
+		tflog.Warn(ctx, "Skill operation forbidden for this service account.", logFields)
+		return fmt.Errorf("check the service account permissions: organizational writes require Agent Configuration edit on supported backends and the admin role on older backends")
 	}
 
 	if (operation == "CreateSkill" || operation == "UpdateSkill") && (statusCode == http.StatusConflict || strings.Contains(lowerErrStr, "conflict")) {
