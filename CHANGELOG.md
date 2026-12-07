@@ -1,6 +1,7 @@
 ## 1.25.1
 
 * `groundcover_monitor`, `groundcover_monitor_v2` and `groundcover_monitor_v2_json`: new read-only `is_provisioned` attribute. Monitors that groundcover doesn't mark as Terraform-managed (adopted with `terraform import`, edited in the UI, or created by Terraform before May 2026) now plan an in-place update that sets it, so they get the Terraform icon and lock on the next apply.
+  * On-prem: upgrade your groundcover router to 1.13.405 or later before moving to this version. With an older router, the update succeeds but doesn't set the flag, so the same diff comes back on every plan.
 
 ## 1.25.0
 
