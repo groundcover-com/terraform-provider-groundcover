@@ -10,7 +10,7 @@ func (c *SdkClientWrapper) CreateMonitorV2(ctx context.Context, req *models.Crea
 	return c.CreateMonitor(ctx, req)
 }
 
-func (c *SdkClientWrapper) GetMonitorV2(ctx context.Context, id string) ([]byte, error) {
+func (c *SdkClientWrapper) GetMonitorV2(ctx context.Context, id string) ([]byte, *bool, error) {
 	return c.GetMonitor(ctx, id)
 }
 

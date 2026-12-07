@@ -3,7 +3,9 @@ package provider
 import (
 	"context"
 	"errors"
+	"net/http"
 
+	"github.com/go-openapi/runtime"
 	"github.com/groundcover-com/groundcover-sdk-go/pkg/client/monitors"
 	"github.com/groundcover-com/groundcover-sdk-go/pkg/models"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
@@ -49,7 +51,46 @@ func (c *SdkClientWrapper) CreateMonitor(ctx context.Context, monitorReq *models
 	return resp.Payload, nil
 }
 
-func (c *SdkClientWrapper) GetMonitor(ctx context.Context, id string) ([]byte, error) {
+// GetMonitor returns the monitor YAML and is_provisioned from the details route.
+// Backends before 2026-06 have no details route, so on a 404 it falls back to the YAML
+// route and returns a nil flag; a 404 there means the monitor is gone.
+func (c *SdkClientWrapper) GetMonitor(ctx context.Context, id string) ([]byte, *bool, error) {
+	params := monitors.NewGetMonitorDetailsParams().
+		WithContext(ctx).
+		WithTimeout(defaultTimeout).
+		WithID(id)
+
+	resp, err := c.sdkClient.Monitors.GetMonitorDetails(params, nil, notFoundWithAnyBody)
+	if err == nil {
+		isProvisioned := resp.Payload.IsProvisioned
+		return []byte(resp.Payload.Data), &isProvisioned, nil
+	}
+	if err = handleApiError(ctx, err, "GetMonitorDetails", id); !errors.Is(err, ErrNotFound) {
+		return nil, nil, err
+	}
+
+	yaml, err := c.getMonitorYaml(ctx, id)
+	return yaml, nil, err
+}
+
+// notFoundWithAnyBody turns a 404 into a not-found error without decoding the body: a
+// backend without the details route may answer with a body the SDK can't decode. The SDK
+// still picks a decoder by Content-Type first, so a 404 with a type it has no decoder for
+// (e.g. application/problem+json) fails instead of falling back.
+func notFoundWithAnyBody(op *runtime.ClientOperation) {
+	op.Reader = notFoundReader{op.Reader}
+}
+
+type notFoundReader struct{ runtime.ClientResponseReader }
+
+func (r notFoundReader) ReadResponse(resp runtime.ClientResponse, consumer runtime.Consumer) (any, error) {
+	if resp.Code() == http.StatusNotFound {
+		return nil, runtime.NewAPIError("getMonitorDetails", nil, resp.Code())
+	}
+	return r.ClientResponseReader.ReadResponse(resp, consumer)
+}
+
+func (c *SdkClientWrapper) getMonitorYaml(ctx context.Context, id string) ([]byte, error) {
 	logFields := map[string]any{"id": id}
 	tflog.Debug(ctx, "Executing SDK Call: Get Monitor YAML", logFields)
 

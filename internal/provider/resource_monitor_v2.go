@@ -77,6 +77,7 @@ type monitorV2ResourceModel struct {
 	EvaluationInterval   *monitorV2EvaluationIntervalModel   `tfsdk:"evaluation_interval"`
 	Display              *monitorV2DisplayModel              `tfsdk:"display"`
 	NotificationSettings *monitorV2NotificationSettingsModel `tfsdk:"notification_settings"`
+	IsProvisioned        types.Bool                          `tfsdk:"is_provisioned"`
 }
 
 type monitorV2QueryModel struct {
@@ -179,6 +180,7 @@ func (r *monitorV2Resource) Schema(_ context.Context, _ resource.SchemaRequest, 
 					stringplanmodifier.UseStateForUnknown(),
 				},
 			},
+			"is_provisioned": monitorIsProvisionedAttribute(),
 			"title": schema.StringAttribute{
 				MarkdownDescription: "Monitor title.",
 				Required:            true,
@@ -856,6 +858,7 @@ func (r *monitorV2Resource) Create(ctx context.Context, req resource.CreateReque
 		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to read created monitor %s, got error: %s", apiResp.MonitorID, err))
 		return
 	}
+	plan.IsProvisioned = types.BoolValue(true)
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
@@ -907,6 +910,7 @@ func (r *monitorV2Resource) Update(ctx context.Context, req resource.UpdateReque
 		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to read updated monitor %s, got error: %s", id, err))
 		return
 	}
+	plan.IsProvisioned = types.BoolValue(true)
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
@@ -930,7 +934,7 @@ func (r *monitorV2Resource) ImportState(ctx context.Context, req resource.Import
 }
 
 func (r *monitorV2Resource) readMonitorV2IntoState(ctx context.Context, id string, state *monitorV2ResourceModel, diags *diag.Diagnostics) error {
-	remoteYaml, err := r.client.GetMonitorV2(ctx, id)
+	remoteYaml, isProvisioned, err := r.client.GetMonitorV2(ctx, id)
 	if err != nil {
 		return err
 	}
@@ -944,6 +948,7 @@ func (r *monitorV2Resource) readMonitorV2IntoState(ctx context.Context, id strin
 	if diags.HasError() {
 		return errors.New("failed to map monitor response into Terraform state")
 	}
+	setIsProvisioned(&state.IsProvisioned, isProvisioned)
 	return nil
 }
 
