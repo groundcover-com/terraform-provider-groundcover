@@ -1,3 +1,7 @@
+## 1.26.0
+
+* `groundcover_skill` uses organizational write endpoints on supported backends, allowing service accounts with Agent Configuration edit to manage Skills. Older backends continue to use shared endpoints.
+
 ## 1.25.0
 
 * Added `sensitive_access` to `groundcover_policy` to manage access to log attributes marked with `sensitive()`.

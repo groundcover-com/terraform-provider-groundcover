@@ -6,7 +6,8 @@ terraform {
   }
 }
 
-# Organizational Skills require an admin service account.
+# Grant the service account Agent Configuration edit for organizational writes.
+# Older backends require an admin service account.
 resource "groundcover_skill" "incident_response" {
   name         = "incident-response"
   description  = "A repeatable workflow for investigating production incidents."

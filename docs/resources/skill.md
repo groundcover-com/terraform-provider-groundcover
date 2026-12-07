@@ -3,12 +3,12 @@
 page_title: "groundcover_skill Resource - groundcover"
 subcategory: ""
 description: |-
-  Manages an organizational groundcover Agent Skill. Managing organizational Skills requires an admin service account.
+  Manages an organizational groundcover Agent Skill. Organizational writes require Agent Configuration edit on backends with scoped Skills endpoints. Older backends require an admin service account.
 ---
 
 # groundcover_skill (Resource)
 
-Manages an organizational groundcover Agent Skill. Managing organizational Skills requires an admin service account.
+Manages an organizational groundcover Agent Skill. Organizational writes require Agent Configuration edit on backends with scoped Skills endpoints. Older backends require an admin service account.
 
 ## Example Usage
 
@@ -21,7 +21,8 @@ terraform {
   }
 }
 
-# Organizational Skills require an admin service account.
+# Grant the service account Agent Configuration edit for organizational writes.
+# Older backends require an admin service account.
 resource "groundcover_skill" "incident_response" {
   name         = "incident-response"
   description  = "A repeatable workflow for investigating production incidents."

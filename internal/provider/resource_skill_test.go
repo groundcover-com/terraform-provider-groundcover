@@ -7,9 +7,11 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -24,6 +26,8 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/helper/acctest"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestSkillRequestFromModelIsOrganizational(t *testing.T) {
@@ -91,25 +95,141 @@ func TestSkillStringValidators(t *testing.T) {
 	}
 }
 
-func TestCreateSkillSendsTerraformUserAgent(t *testing.T) {
-	var gotUserAgent string
-	baseTransport := roundTripperFunc(func(r *http.Request) (*http.Response, error) {
-		gotUserAgent = r.Header.Get("User-Agent")
-		return &http.Response{
-			StatusCode: http.StatusOK, Header: http.Header{"Content-Type": []string{"application/json"}},
-			Body:    io.NopCloser(strings.NewReader(`{"status":"ok","skill":{"id":"skill-id","name":"name","when_to_use":"when","instructions":"do","revision":1,"is_organizational":true,"is_provisioned":true,"created_at":"now","updated_at":"now"}}`)),
-			Request: r,
-		}, nil
+const (
+	skillsVersionRead = "GET /prefix/api/system/is-latest-version"
+	skillsCollection  = "/prefix/api/agent/skills"
+	skillResponse     = `{"status":"ok","skill":{"id":"skill-id","name":"triage","is_organizational":true}}`
+	skillContent      = `"name":"triage","when_to_use":"during incidents","instructions":"inspect alerts","description":"workflow"`
+)
+
+type skillHTTPExchange struct {
+	request  string
+	status   int
+	response string
+	wantBody string
+}
+
+func newSkillHTTPTestClient(t *testing.T, exchanges ...skillHTTPExchange) ApiClient {
+	t.Helper()
+	const testKey, backendID = "test-key", "test-backend"
+	var calls atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		request := r.Method + " " + r.URL.Path
+		index := int(calls.Add(1)) - 1
+		if index >= len(exchanges) || request != exchanges[index].request {
+			t.Errorf("unexpected request #%d: %s", index+1, request)
+			http.NotFound(w, r)
+			return
+		}
+		want := exchanges[index]
+		assert.Equal(t, "Bearer "+testKey, r.Header.Get("Authorization"), request)
+		assert.Equal(t, backendID, r.Header.Get("X-Backend-Id"), request)
+		if request != skillsVersionRead {
+			assert.Equal(t, terraformProviderUserAgent, r.UserAgent(), request)
+		}
+		if want.wantBody != "" {
+			body, err := io.ReadAll(r.Body)
+			if assert.NoError(t, err) {
+				assert.JSONEq(t, want.wantBody, string(body), request)
+			}
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(want.status)
+		_, _ = io.WriteString(w, want.response)
+	}))
+	t.Cleanup(func() {
+		server.Close()
+		assert.Equal(t, len(exchanges), int(calls.Load()), "number of HTTP requests")
 	})
-	client := newSkillSDKTestClient(baseTransport)
-	name, whenToUse, instructions, organizational := "name", "when", "do", true
-	if _, err := client.CreateSkill(context.Background(), &models.AgentSkillRequest{
-		Name: &name, WhenToUse: &whenToUse, Instructions: &instructions, IsOrganizational: &organizational,
-	}); err != nil {
-		t.Fatalf("CreateSkill() error: %v", err)
+	client, err := NewSdkClientWrapper(t.Context(), server.URL+"/prefix", testKey, backendID)
+	require.NoError(t, err)
+	client.(*SdkClientWrapper).scopedSkillWritesMinVersion = "1.2.3"
+	return client
+}
+
+func TestSkillHTTPWriteRoutes(t *testing.T) {
+	const content = "{" + skillContent + "}"
+	const organizational = "{" + skillContent + `,"is_organizational":true}`
+	for _, tt := range []struct {
+		name, version, collection, createBody string
+	}{
+		{"older backend", "1.2.2", skillsCollection, organizational},
+		{"at release floor", "1.2.3", skillsCollection + "/org", content},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			probe := skillHTTPExchange{request: skillsVersionRead, status: http.StatusOK, response: fmt.Sprintf(`{"version":%q,"isLatestVersion":true}`, tt.version)}
+			client := newSkillHTTPTestClient(t,
+				probe, skillHTTPExchange{"POST " + tt.collection, http.StatusOK, skillResponse, tt.createBody},
+				skillHTTPExchange{request: "GET " + skillsCollection + "/skill-id", status: http.StatusOK, response: skillResponse},
+				probe, skillHTTPExchange{"PUT " + tt.collection + "/skill-id", http.StatusOK, skillResponse, organizational},
+				probe, skillHTTPExchange{request: "DELETE " + tt.collection + "/skill-id", status: http.StatusOK, response: `{"status":"ok"}`},
+			)
+			req := skillRequestFromModel(skillResourceModel{
+				Name: types.StringValue("triage"), WhenToUse: types.StringValue("during incidents"),
+				Description: types.StringValue("workflow"), Instructions: types.StringValue("inspect alerts"),
+			})
+			created, err := client.CreateSkill(t.Context(), req)
+			require.NoError(t, err)
+			require.NotNil(t, created.ID)
+			read, err := client.GetSkill(t.Context(), *created.ID)
+			require.NoError(t, err)
+			require.Equal(t, created.ID, read.ID)
+			updated, err := client.UpdateSkill(t.Context(), *created.ID, req)
+			require.NoError(t, err)
+			require.Equal(t, created.ID, updated.ID)
+			require.NoError(t, client.DeleteSkill(t.Context(), *created.ID))
+		})
 	}
-	if gotUserAgent != terraformProviderUserAgent {
-		t.Fatalf("User-Agent = %q, want %q", gotUserAgent, terraformProviderUserAgent)
+}
+
+func TestSkillDeleteOnUnversionedBackendUsesSharedEndpoint(t *testing.T) {
+	for _, tt := range []struct {
+		name, response string
+		status         int
+	}{
+		{"no version endpoint", `{"message":"not found"}`, http.StatusNotFound},
+		{"no version field", `{}`, http.StatusOK},
+		{"non-semver backend", `{"version":"direct","isLatestVersion":true}`, http.StatusOK},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			client := newSkillHTTPTestClient(t,
+				skillHTTPExchange{request: skillsVersionRead, status: tt.status, response: tt.response},
+				skillHTTPExchange{request: "DELETE " + skillsCollection + "/skill-id", status: http.StatusOK, response: `{"status":"ok"}`},
+			)
+			require.NoError(t, client.DeleteSkill(t.Context(), "skill-id"))
+		})
+	}
+}
+
+func TestSkillScopedDeleteErrors(t *testing.T) {
+	const missing = `{"detail":"unavailable"}`
+	for _, tt := range []struct {
+		name                     string
+		deleteStatus, readStatus int
+		readResponse             string
+		wantError                bool
+	}{
+		{"forbidden write is final", http.StatusForbidden, 0, "", true},
+		{"shared read confirms the skill is absent", http.StatusNotFound, http.StatusNotFound, missing, false},
+		{"scoped route missing but skill still exists", http.StatusNotFound, http.StatusOK, skillResponse, true},
+		{"shared read fails", http.StatusNotFound, http.StatusForbidden, `{"message":"forbidden"}`, true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			exchanges := []skillHTTPExchange{
+				{request: skillsVersionRead, status: http.StatusOK, response: `{"version":"1.2.4"}`},
+				{request: "DELETE " + skillsCollection + "/org/skill-id", status: tt.deleteStatus, response: missing},
+			}
+			if tt.readStatus != 0 {
+				exchanges = append(exchanges, skillHTTPExchange{request: "GET " + skillsCollection + "/skill-id", status: tt.readStatus, response: tt.readResponse})
+			}
+			client := newSkillHTTPTestClient(t, exchanges...)
+			err := client.DeleteSkill(t.Context(), "skill-id")
+			if tt.wantError {
+				require.Error(t, err)
+			} else {
+				require.NoError(t, err)
+			}
+		})
 	}
 }
 
