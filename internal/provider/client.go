@@ -456,6 +456,9 @@ func handleApiError(ctx context.Context, err error, operation string, resourceId
 	}
 
 	if strings.HasSuffix(operation, "Skill") && statusCode == http.StatusForbidden {
+		if operation == "GetSkill" {
+			return errors.New("reading a Skill requires a service account with AI Agent edit")
+		}
 		tflog.Warn(ctx, "Skill operation forbidden for this service account.", logFields)
 		return fmt.Errorf("check the service account permissions: organizational writes require Agent Configuration edit on supported backends and the admin role on older backends")
 	}

@@ -3,12 +3,12 @@
 page_title: "groundcover_skill Resource - groundcover"
 subcategory: ""
 description: |-
-  Manages an organizational groundcover Agent Skill. Organizational writes require Agent Configuration edit on backends with scoped Skills endpoints. Older backends require an admin service account.
+  Manages an organizational groundcover Agent Skill. Reads and imports require AI Agent edit. Organizational writes require Agent Configuration edit on backends with scoped Skills endpoints. Older backends require an admin service account.
 ---
 
 # groundcover_skill (Resource)
 
-Manages an organizational groundcover Agent Skill. Organizational writes require Agent Configuration edit on backends with scoped Skills endpoints. Older backends require an admin service account.
+Manages an organizational groundcover Agent Skill. Reads and imports require AI Agent edit. Organizational writes require Agent Configuration edit on backends with scoped Skills endpoints. Older backends require an admin service account.
 
 ## Example Usage
 

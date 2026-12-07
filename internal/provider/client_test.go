@@ -114,6 +114,9 @@ func TestHandleApiError(t *testing.T) {
 }
 
 func TestHandleApiErrorSkillDiagnostics(t *testing.T) {
+	readForbidden := handleApiError(context.Background(), errors.New(`[GET /api/agent/skills/example][403] agentGetSkillForbidden`), "GetSkill", "example")
+	require.ErrorContains(t, readForbidden, "AI Agent edit")
+
 	forbidden := handleApiError(context.Background(), errors.New(`[POST /api/agent/skills][403] agentCreateSkillForbidden`), "CreateSkill", "my-skill")
 	require.Error(t, forbidden)
 	assert.Contains(t, forbidden.Error(), "admin role")
