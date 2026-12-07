@@ -46,41 +46,59 @@ func TestPlanIsProvisionedTrue(t *testing.T) {
 	}
 }
 
-func TestGetMonitorIsProvisioned(t *testing.T) {
+func TestGetMonitorReadsDetails(t *testing.T) {
+	type reply struct {
+		status int
+		ctype  string
+		body   string
+	}
+	// gin answers an unknown route with a plain-text 404; the handlers answer a missing
+	// monitor with an empty-body 404 (AbortWithStatus).
+	routeMissing := reply{http.StatusNotFound, "text/plain", "404 page not found"}
+	monitorMissing := reply{http.StatusNotFound, "", ""}
+	yes, no := true, false
 	cases := []struct {
-		name    string
-		status  int
-		ctype   string
-		body    string
-		want    bool
-		wantErr error
+		name              string
+		details, yamlGet  reply
+		wantYaml          string
+		wantIsProvisioned *bool
+		wantErr           error
 	}{
-		{"true", http.StatusOK, "application/json", `{"data":"title: x\n","isProvisioned":true}`, true, nil},
-		{"false", http.StatusOK, "application/x-yaml", `{"data":"title: x\n","isProvisioned":false}`, false, nil},
-		{"route missing", http.StatusNotFound, "text/plain", `404 page not found`, false, ErrNotFound},
+		{"provisioned", reply{http.StatusOK, "application/json", `{"data":"title: x\n","isProvisioned":true}`}, monitorMissing, "title: x\n", &yes, nil},
+		{"not provisioned", reply{http.StatusOK, "application/json", `{"data":"title: x\n","isProvisioned":false}`}, monitorMissing, "title: x\n", &no, nil},
+		{"backend without details route", routeMissing, reply{http.StatusOK, "application/x-yaml", "title: x\n"}, "title: x\n", nil, nil},
+		{"monitor gone", monitorMissing, monitorMissing, "", nil, ErrNotFound},
+		{"monitor gone on old backend", routeMissing, monitorMissing, "", nil, ErrNotFound},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				if r.Method != http.MethodGet || r.URL.Path != "/api/monitors/mon-1/details" {
+				switch r.URL.Path {
+				case "/api/monitors/mon-1/details":
+					w.Header().Set("Content-Type", tc.details.ctype)
+					w.WriteHeader(tc.details.status)
+					_, _ = w.Write([]byte(tc.details.body))
+				case "/api/monitors/mon-1":
+					w.Header().Set("Content-Type", tc.yamlGet.ctype)
+					w.WriteHeader(tc.yamlGet.status)
+					_, _ = w.Write([]byte(tc.yamlGet.body))
+				default:
 					t.Errorf("unexpected request: %s %s", r.Method, r.URL.Path)
 				}
-				w.Header().Set("Content-Type", tc.ctype)
-				w.WriteHeader(tc.status)
-				_, _ = w.Write([]byte(tc.body))
 			}))
 			defer server.Close()
 
 			client, err := NewSdkClientWrapper(t.Context(), server.URL, "test-key", "test-backend")
 			require.NoError(t, err)
 
-			got, err := client.GetMonitorIsProvisioned(t.Context(), "mon-1")
+			gotYaml, gotIsProvisioned, err := client.GetMonitor(t.Context(), "mon-1")
 			if tc.wantErr != nil {
 				require.ErrorIs(t, err, tc.wantErr)
 				return
 			}
 			require.NoError(t, err)
-			assert.Equal(t, tc.want, got)
+			assert.Equal(t, tc.wantYaml, string(gotYaml))
+			assert.Equal(t, tc.wantIsProvisioned, gotIsProvisioned)
 		})
 	}
 }

@@ -2,12 +2,10 @@ package provider
 
 import (
 	"context"
-	"errors"
 
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/types"
-	"github.com/hashicorp/terraform-plugin-log/tflog"
 )
 
 func monitorIsProvisionedAttribute() schema.BoolAttribute {
@@ -46,16 +44,10 @@ func (planIsProvisionedTrue) PlanModifyBool(_ context.Context, req planmodifier.
 	}
 }
 
-// refreshMonitorIsProvisioned reads the flag from the API. Backends without the details
-// route return 404; the current value is kept then.
-func refreshMonitorIsProvisioned(ctx context.Context, client ApiClient, id string, current types.Bool) (types.Bool, error) {
-	isProvisioned, err := client.GetMonitorIsProvisioned(ctx, id)
-	if errors.Is(err, ErrNotFound) {
-		tflog.Debug(ctx, "Monitor details route not found, keeping is_provisioned", map[string]any{"id": id})
-		return current, nil
+// setIsProvisioned stores the flag the API returned; nil (backend without the details route)
+// keeps the current value.
+func setIsProvisioned(target *types.Bool, isProvisioned *bool) {
+	if isProvisioned != nil {
+		*target = types.BoolValue(*isProvisioned)
 	}
-	if err != nil {
-		return current, err
-	}
-	return types.BoolValue(isProvisioned), nil
 }

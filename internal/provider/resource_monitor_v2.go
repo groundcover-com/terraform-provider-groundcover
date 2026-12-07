@@ -881,13 +881,6 @@ func (r *monitorV2Resource) Read(ctx context.Context, req resource.ReadRequest, 
 		return
 	}
 
-	var err error
-	state.IsProvisioned, err = refreshMonitorIsProvisioned(ctx, r.client, id, state.IsProvisioned)
-	if err != nil {
-		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to read monitor %s details, got error: %s", id, err))
-		return
-	}
-
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }
 
@@ -941,7 +934,7 @@ func (r *monitorV2Resource) ImportState(ctx context.Context, req resource.Import
 }
 
 func (r *monitorV2Resource) readMonitorV2IntoState(ctx context.Context, id string, state *monitorV2ResourceModel, diags *diag.Diagnostics) error {
-	remoteYaml, err := r.client.GetMonitorV2(ctx, id)
+	remoteYaml, isProvisioned, err := r.client.GetMonitorV2(ctx, id)
 	if err != nil {
 		return err
 	}
@@ -955,6 +948,7 @@ func (r *monitorV2Resource) readMonitorV2IntoState(ctx context.Context, id strin
 	if diags.HasError() {
 		return errors.New("failed to map monitor response into Terraform state")
 	}
+	setIsProvisioned(&state.IsProvisioned, isProvisioned)
 	return nil
 }
 

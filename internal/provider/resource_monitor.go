@@ -320,7 +320,7 @@ func (r *monitorResource) Read(ctx context.Context, req resource.ReadRequest, re
 	monitorId := data.Id.ValueString()
 	tflog.Debug(ctx, "Reading monitor resource YAML", map[string]interface{}{"id": monitorId})
 
-	remoteYamlBytes, err := r.client.GetMonitor(ctx, monitorId)
+	remoteYamlBytes, isProvisioned, err := r.client.GetMonitor(ctx, monitorId)
 	if err != nil {
 		if errors.Is(err, ErrNotFound) {
 			tflog.Warn(ctx, fmt.Sprintf("Monitor %s not found (handled via ErrNotFound), removing from state", monitorId))
@@ -336,11 +336,7 @@ func (r *monitorResource) Read(ctx context.Context, req resource.ReadRequest, re
 	// Enhanced drift detection: compare remote state with user's original YAML
 	r.detectAndHandleDrift(ctx, &data, remoteYamlBytes)
 
-	data.IsProvisioned, err = refreshMonitorIsProvisioned(ctx, r.client, monitorId, data.IsProvisioned)
-	if err != nil {
-		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to read monitor %s details, got error: %s", monitorId, err))
-		return
-	}
+	setIsProvisioned(&data.IsProvisioned, isProvisioned)
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }

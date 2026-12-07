@@ -215,13 +215,6 @@ func (r *monitorV2JsonResource) Read(ctx context.Context, req resource.ReadReque
 		return
 	}
 
-	var err error
-	typed.IsProvisioned, err = refreshMonitorIsProvisioned(ctx, r.client, id, typed.IsProvisioned)
-	if err != nil {
-		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to read monitor %s details, got error: %s", id, err))
-		return
-	}
-
 	result := monitorV2JsonModelFromTyped(ctx, typed, &resp.Diagnostics)
 	// Keep the authored JSON string when it is semantically equal to the remote params, so JSON
 	// formatting differences don't surface as perpetual drift.

@@ -2,12 +2,10 @@ package provider
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
-	"fmt"
+	"net/http"
 
 	"github.com/go-openapi/runtime"
-	"github.com/go-openapi/strfmt"
 	"github.com/groundcover-com/groundcover-sdk-go/pkg/client/monitors"
 	"github.com/groundcover-com/groundcover-sdk-go/pkg/models"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
@@ -53,7 +51,44 @@ func (c *SdkClientWrapper) CreateMonitor(ctx context.Context, monitorReq *models
 	return resp.Payload, nil
 }
 
-func (c *SdkClientWrapper) GetMonitor(ctx context.Context, id string) ([]byte, error) {
+// GetMonitor returns the monitor YAML and is_provisioned from the details route.
+// Backends before 2026-06 have no details route, so on a 404 it falls back to the YAML
+// route and returns a nil flag; a 404 there means the monitor is gone.
+func (c *SdkClientWrapper) GetMonitor(ctx context.Context, id string) ([]byte, *bool, error) {
+	params := monitors.NewGetMonitorDetailsParams().
+		WithContext(ctx).
+		WithTimeout(defaultTimeout).
+		WithID(id)
+
+	resp, err := c.sdkClient.Monitors.GetMonitorDetails(params, nil, notFoundWithAnyBody)
+	if err == nil {
+		isProvisioned := resp.Payload.IsProvisioned
+		return []byte(resp.Payload.Data), &isProvisioned, nil
+	}
+	if err = handleApiError(ctx, err, "GetMonitorDetails", id); !errors.Is(err, ErrNotFound) {
+		return nil, nil, err
+	}
+
+	yaml, err := c.getMonitorYaml(ctx, id)
+	return yaml, nil, err
+}
+
+// notFoundWithAnyBody turns any 404 into a not-found error without decoding the body: a
+// backend without the details route may answer with a body the SDK can't decode.
+func notFoundWithAnyBody(op *runtime.ClientOperation) {
+	op.Reader = notFoundReader{op.Reader}
+}
+
+type notFoundReader struct{ runtime.ClientResponseReader }
+
+func (r notFoundReader) ReadResponse(resp runtime.ClientResponse, consumer runtime.Consumer) (any, error) {
+	if resp.Code() == http.StatusNotFound {
+		return nil, runtime.NewAPIError("getMonitorDetails", nil, resp.Code())
+	}
+	return r.ClientResponseReader.ReadResponse(resp, consumer)
+}
+
+func (c *SdkClientWrapper) getMonitorYaml(ctx context.Context, id string) ([]byte, error) {
 	logFields := map[string]any{"id": id}
 	tflog.Debug(ctx, "Executing SDK Call: Get Monitor YAML", logFields)
 
@@ -82,57 +117,6 @@ func (c *SdkClientWrapper) GetMonitor(ctx context.Context, id string) ([]byte, e
 
 	tflog.Debug(ctx, "SDK Call Successful: Get Monitor YAML", map[string]any{"id": id, "yaml_length": yamlLength})
 	return resp.Payload, nil
-}
-
-// monitorDetailsParams writes the path param for GET /api/monitors/{id}/details,
-// which the public SDK has no client method for.
-type monitorDetailsParams struct {
-	id string
-}
-
-func (p monitorDetailsParams) WriteToRequest(r runtime.ClientRequest, _ strfmt.Registry) error {
-	if err := r.SetTimeout(defaultTimeout); err != nil {
-		return err
-	}
-	return r.SetPathParam("id", p.id)
-}
-
-type monitorDetailsResponse struct {
-	IsProvisioned bool `json:"isProvisioned"`
-}
-
-// monitorDetailsReader decodes the body as JSON itself, whatever the response Content-Type.
-type monitorDetailsReader struct{}
-
-func (monitorDetailsReader) ReadResponse(resp runtime.ClientResponse, _ runtime.Consumer) (any, error) {
-	if resp.Code() != 200 {
-		return nil, runtime.NewAPIError("[GET /api/monitors/{id}/details] getMonitorDetails", resp, resp.Code())
-	}
-	var details monitorDetailsResponse
-	if err := json.NewDecoder(resp.Body()).Decode(&details); err != nil {
-		return nil, fmt.Errorf("decode monitor details: %w", err)
-	}
-	return &details, nil
-}
-
-func (c *SdkClientWrapper) GetMonitorIsProvisioned(ctx context.Context, id string) (bool, error) {
-	tflog.Debug(ctx, "Executing API Call: Get Monitor Details", map[string]any{"id": id})
-
-	result, err := c.sdkClient.Transport.Submit(&runtime.ClientOperation{
-		ID:                 "getMonitorDetails",
-		Method:             "GET",
-		PathPattern:        "/api/monitors/{id}/details",
-		ProducesMediaTypes: []string{"application/json"},
-		ConsumesMediaTypes: []string{"application/json"},
-		Schemes:            []string{"https"},
-		Params:             monitorDetailsParams{id: id},
-		Reader:             monitorDetailsReader{},
-		Context:            ctx,
-	})
-	if err != nil {
-		return false, handleApiError(ctx, err, "GetMonitorDetails", id)
-	}
-	return result.(*monitorDetailsResponse).IsProvisioned, nil
 }
 
 func (c *SdkClientWrapper) UpdateMonitor(ctx context.Context, id string, monitorReq *models.UpdateMonitorRequest) error {

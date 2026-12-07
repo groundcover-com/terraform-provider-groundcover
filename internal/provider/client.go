@@ -163,14 +163,13 @@ type ApiClient interface {
 
 	// Monitors (YAML based) - Provider will unmarshal YAML to request models before calling.
 	CreateMonitor(ctx context.Context, req *models.CreateMonitorRequest) (*models.CreateMonitorResponse, error)
-	GetMonitor(ctx context.Context, id string) ([]byte, error)                            // Returns raw YAML bytes
+	GetMonitor(ctx context.Context, id string) ([]byte, *bool, error)                     // YAML and is_provisioned (nil on backends without the details route)
 	UpdateMonitor(ctx context.Context, id string, req *models.UpdateMonitorRequest) error // Update response has no payload
 	DeleteMonitor(ctx context.Context, id string) error
-	GetMonitorIsProvisioned(ctx context.Context, id string) (bool, error) // GET /api/monitors/{id}/details
 
 	// Monitors V2 (typed Terraform schema backed by the monitor API).
 	CreateMonitorV2(ctx context.Context, req *models.CreateMonitorRequest) (*models.CreateMonitorResponse, error)
-	GetMonitorV2(ctx context.Context, id string) ([]byte, error)                            // Returns raw YAML bytes
+	GetMonitorV2(ctx context.Context, id string) ([]byte, *bool, error)                     // YAML and is_provisioned (nil on backends without the details route)
 	UpdateMonitorV2(ctx context.Context, id string, req *models.UpdateMonitorRequest) error // Update response has no payload
 	DeleteMonitorV2(ctx context.Context, id string) error
 
