@@ -189,6 +189,7 @@ func TestSkillDeleteOnUnversionedBackendUsesSharedEndpoint(t *testing.T) {
 	}{
 		{"no version endpoint", `{"message":"not found"}`, http.StatusNotFound},
 		{"no version field", `{}`, http.StatusOK},
+		{"incomplete release", `{"version":"2.0"}`, http.StatusOK},
 		{"non-semver backend", `{"version":"direct","isLatestVersion":true}`, http.StatusOK},
 	} {
 		t.Run(tt.name, func(t *testing.T) {

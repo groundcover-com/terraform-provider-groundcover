@@ -56,7 +56,8 @@ func (c *SdkClientWrapper) supportsScopedSkillWrites(ctx context.Context) bool {
 	}
 	version := "v" + strings.TrimPrefix(result.Version, "v")
 	minimum := "v" + strings.TrimPrefix(c.scopedSkillWritesMinVersion, "v")
-	return semver.IsValid(version) && semver.IsValid(minimum) && semver.Compare(version, minimum) >= 0
+	// Deployment releases include all three components; x/mod also accepts short forms such as v2.
+	return strings.Count(version, ".") >= 2 && semver.IsValid(version) && semver.IsValid(minimum) && semver.Compare(version, minimum) >= 0
 }
 
 func skillRequestOptions() []agent.ClientOption {
