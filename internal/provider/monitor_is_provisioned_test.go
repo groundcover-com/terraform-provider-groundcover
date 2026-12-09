@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -99,6 +100,46 @@ func TestGetMonitorReadsDetails(t *testing.T) {
 			require.NoError(t, err)
 			assert.Equal(t, tc.wantYaml, string(gotYaml))
 			assert.Equal(t, tc.wantIsProvisioned, gotIsProvisioned)
+		})
+	}
+}
+
+// Crossplane reads with an empty id before it creates; that must report "not found" without an API call.
+func TestMonitorReadWithEmptyIDRemovesFromState(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		t.Errorf("unexpected request: %s %s", r.Method, r.URL.Path)
+		w.WriteHeader(http.StatusBadRequest)
+	}))
+	defer server.Close()
+	client, err := NewSdkClientWrapper(t.Context(), server.URL, "test-key", "test-backend")
+	require.NoError(t, err)
+
+	ctx := t.Context()
+	cases := []struct {
+		name string
+		res  resource.Resource
+	}{
+		{"groundcover_monitor", &monitorResource{client: client}},
+		{"groundcover_monitor_v2", &monitorV2Resource{client: client}},
+		{"groundcover_monitor_v2_json", &monitorV2JsonResource{client: client}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			schemaResp := &resource.SchemaResponse{}
+			tc.res.Schema(ctx, resource.SchemaRequest{}, schemaResp)
+			objType := schemaResp.Schema.Type().TerraformType(ctx).(tftypes.Object)
+			attrs := map[string]tftypes.Value{}
+			for name, typ := range objType.AttributeTypes {
+				attrs[name] = tftypes.NewValue(typ, nil)
+			}
+			attrs["id"] = tftypes.NewValue(tftypes.String, "")
+			state := tfsdk.State{Schema: schemaResp.Schema, Raw: tftypes.NewValue(objType, attrs)}
+
+			resp := &resource.ReadResponse{State: state}
+			tc.res.Read(ctx, resource.ReadRequest{State: state}, resp)
+
+			require.False(t, resp.Diagnostics.HasError(), "%v", resp.Diagnostics)
+			assert.True(t, resp.State.Raw.IsNull(), "resource should be removed from state")
 		})
 	}
 }
