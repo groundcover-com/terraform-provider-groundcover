@@ -61,7 +61,9 @@ func (r *apiKeyResource) Metadata(_ context.Context, req resource.MetadataReques
 
 func (r *apiKeyResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		Description: "API Key resource.",
+		MarkdownDescription: "Manages a groundcover API key for a service account.\n\n" +
+			"To create API keys, the provider's API key must belong to a service account with a policy that sets `api_keys = \"edit\"` in `feature_permissions` explicitly. The admin role's default isn't enough. " +
+			"The provider can also create keys only for service accounts whose access doesn't exceed its own.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Description: "The unique identifier for the API key.",

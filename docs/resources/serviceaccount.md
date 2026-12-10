@@ -4,11 +4,14 @@ page_title: "groundcover_serviceaccount Resource - groundcover"
 subcategory: ""
 description: |-
   Manages a groundcover Service Account.
+  To create or update service accounts, the provider's API key must belong to a service account with a policy that sets api_keys = "edit" in feature_permissions explicitly. The admin role's default isn't enough. The provider can also assign only policies that don't exceed its own service account's access: role, feature permissions, data scope and sensitive access.
 ---
 
 # groundcover_serviceaccount (Resource)
 
 Manages a groundcover Service Account.
+
+To create or update service accounts, the provider's API key must belong to a service account with a policy that sets `api_keys = "edit"` in `feature_permissions` explicitly. The admin role's default isn't enough. The provider can also assign only policies that don't exceed its own service account's access: role, feature permissions, data scope and sensitive access.
 
 ## Example Usage
 
@@ -43,6 +46,23 @@ variable "groundcover_backend_id" {
   type        = string
   description = "groundcover Backend ID"
 }
+
+# The API key this provider uses must belong to a service account with a policy
+# that sets api_keys = "edit" explicitly. The admin role's default isn't enough,
+# and the provider can't grant access above its own service account's.
+# If that service account holds only the built-in "groundcover Admin" policy,
+# which can't be edited, have an admin create a policy like this in the UI or
+# API and add it to the service account before you apply:
+#
+# resource "groundcover_policy" "terraform" {
+#   name = "terraform"
+#   role = {
+#     admin = "admin"
+#   }
+#   feature_permissions = {
+#     api_keys = "edit"
+#   }
+# }
 
 # Example Policy (required for Service Account)
 resource "groundcover_policy" "example" {

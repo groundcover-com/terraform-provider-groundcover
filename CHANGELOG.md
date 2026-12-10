@@ -1,5 +1,6 @@
 ## 1.25.2
 
+* `groundcover_serviceaccount` and `groundcover_apikey`: documented the access groundcover now requires (BE-4564). To create or update service accounts or create API keys, the provider's API key must belong to a service account with a policy that sets `api_keys = "edit"` in `feature_permissions` explicitly. The admin role's default isn't enough. groundcover also refuses to assign policies, or create keys for service accounts, with more access than the provider's own service account. No schema change.
 * `groundcover_monitor`, `groundcover_monitor_v2` and `groundcover_monitor_v2_json`: reading a monitor with an empty ID now reports it as not found without calling the API. Since 1.25.1 this failed with a 400, so Crossplane could not create monitors.
 
 ## 1.25.1
