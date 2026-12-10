@@ -55,6 +55,10 @@ func (c *SdkClientWrapper) CreateMonitor(ctx context.Context, monitorReq *models
 // Backends before 2026-06 have no details route, so on a 404 it falls back to the YAML
 // route and returns a nil flag; a 404 there means the monitor is gone.
 func (c *SdkClientWrapper) GetMonitor(ctx context.Context, id string) ([]byte, *bool, error) {
+	// Crossplane reads with an empty id before creating; the details route answers that with a 400.
+	if id == "" {
+		return nil, nil, ErrNotFound
+	}
 	params := monitors.NewGetMonitorDetailsParams().
 		WithContext(ctx).
 		WithTimeout(defaultTimeout).
