@@ -4,14 +4,14 @@ page_title: "groundcover_apikey Resource - groundcover"
 subcategory: ""
 description: |-
   Manages a groundcover API key for a service account.
-  To create API keys, the provider's API key must belong to a service account with a policy that sets api_keys = "edit" in feature_permissions explicitly. The admin role's default isn't enough. The provider can also create keys only for service accounts whose access doesn't exceed its own.
+  To create API keys, the provider's API key must belong to a service account with a policy that sets api_keys = "edit" in feature_permissions explicitly. The admin role's default isn't enough, and a person with admin access has to set it in the groundcover UI: an API key can't add it to its own policies. The provider can also create keys only for service accounts whose access doesn't exceed its own.
 ---
 
 # groundcover_apikey (Resource)
 
 Manages a groundcover API key for a service account.
 
-To create API keys, the provider's API key must belong to a service account with a policy that sets `api_keys = "edit"` in `feature_permissions` explicitly. The admin role's default isn't enough. The provider can also create keys only for service accounts whose access doesn't exceed its own.
+To create API keys, the provider's API key must belong to a service account with a policy that sets `api_keys = "edit"` in `feature_permissions` explicitly. The admin role's default isn't enough, and a person with admin access has to set it in the groundcover UI: an API key can't add it to its own policies. The provider can also create keys only for service accounts whose access doesn't exceed its own.
 
 ## Example Usage
 
@@ -50,9 +50,10 @@ variable "groundcover_backend_id" {
 # The API key this provider uses must belong to a service account with a policy
 # that sets api_keys = "edit" explicitly. The admin role's default isn't enough,
 # and the provider can't grant access above its own service account's.
-# If that service account holds only the built-in "groundcover Admin" policy,
-# which can't be edited, have an admin create a policy like this in the UI or
-# API and add it to the service account before you apply:
+# A person with admin access has to set this in the groundcover UI before you
+# apply: the API key can't add the opt-in to its own policies. If the service
+# account holds only the built-in "groundcover Admin" policy, which can't be
+# edited, create a policy like this one in the UI and add it to the account:
 #
 # resource "groundcover_policy" "terraform" {
 #   name = "terraform"

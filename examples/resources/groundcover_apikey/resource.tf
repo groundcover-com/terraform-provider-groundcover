@@ -32,9 +32,10 @@ variable "groundcover_backend_id" {
 # The API key this provider uses must belong to a service account with a policy
 # that sets api_keys = "edit" explicitly. The admin role's default isn't enough,
 # and the provider can't grant access above its own service account's.
-# If that service account holds only the built-in "groundcover Admin" policy,
-# which can't be edited, have an admin create a policy like this in the UI or
-# API and add it to the service account before you apply:
+# A person with admin access has to set this in the groundcover UI before you
+# apply: the API key can't add the opt-in to its own policies. If the service
+# account holds only the built-in "groundcover Admin" policy, which can't be
+# edited, create a policy like this one in the UI and add it to the account:
 #
 # resource "groundcover_policy" "terraform" {
 #   name = "terraform"

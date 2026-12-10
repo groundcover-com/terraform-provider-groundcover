@@ -200,7 +200,7 @@ To use this provider locally before it is published to the Terraform Registry, f
 *   [Terraform](https://www.terraform.io/downloads.html) >= 1.0 (Check `required_version` if specified in `main.tf`)
 *   [Go](https://golang.org/doc/install) >= 1.25.7 (to build the provider plugin)
 *   groundcover Account and API Key.
-*   To manage `groundcover_serviceaccount` or `groundcover_apikey`, the API key must belong to a service account with a policy that sets `api_keys = "edit"` in `feature_permissions` explicitly. The admin role's default isn't enough. The provider can't grant policies or create keys with more access than its own service account.
+*   To manage `groundcover_serviceaccount` or `groundcover_apikey`, the API key must belong to a service account with a policy that sets `api_keys = "edit"` in `feature_permissions` explicitly. The admin role's default isn't enough, and a person with admin access has to set it in the groundcover UI, because an API key can't add it to its own policies. The provider can't grant policies or create keys with more access than its own service account.
 
 ## Provider Reference
 
