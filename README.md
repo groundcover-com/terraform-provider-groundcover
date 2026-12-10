@@ -22,6 +22,10 @@ Basic usage examples can be found in the `examples/` directory:
     *   Demonstrates how to create and manage ingestion keys for data ingestion.
 *   **Logs Pipeline Resource:** [`examples/resources/groundcover_logspipeline/resource.tf`](./examples/resources/groundcover_logspipeline/resource.tf)
     *   Shows how to mark log attributes with `sensitive()` and customize their mask.
+*   **Logs Quota Resource:** [`examples/resources/groundcover_logs_quota/resource.tf`](./examples/resources/groundcover_logs_quota/resource.tf)
+    *   Demonstrates how to cap the logs (or bytes of logs) a query matches per hour or day, grouped by fields, with warning and block notifications.
+*   **Logs Quota Settings Resource:** [`examples/resources/groundcover_logs_quota_settings/resource.tf`](./examples/resources/groundcover_logs_quota_settings/resource.tf)
+    *   Demonstrates how to set the interval every logs quota limit is per. The settings can be updated but not created or deleted.
 *   **Traces Pipeline Resource:** [`examples/resources/groundcover_tracespipeline/resource.tf`](./examples/resources/groundcover_tracespipeline/resource.tf)
     *   Shows how to configure traces processing pipelines.
 *   **Metrics Aggregation Resource:** [`examples/resources/groundcover_metricsaggregation/resource.tf`](./examples/resources/groundcover_metricsaggregation/resource.tf)
@@ -66,6 +70,7 @@ For most resources, the import ID is the resource's UUID. Some exceptions:
 *   **Traces Pipeline:** Singleton resource — use any value: `terraform import groundcover_tracespipeline.example any`
 *   **Metrics Pipeline:** Singleton resource — use any value: `terraform import groundcover_metricspipeline.example any`
 *   **Storage Management Policy:** Import by data type: `terraform import groundcover_storage_management_policy.logs logs`
+*   **Logs Quota Settings:** Import by signal: `terraform import groundcover_logs_quota_settings.logs logs`
 See each resource's documentation in `docs/resources/` for the exact import syntax.
 
 ## Local Development and Testing
@@ -261,6 +266,8 @@ TF_ACC=1 go test ./internal/provider -v -run TestAccMonitorV2Resource
 TF_ACC=1 TF_ACC_MONITOR_V2_ALL_QUERY_TYPES=1 go test ./internal/provider -v -run TestAccMonitorV2Resource_allSupportedQueryTypes
 TF_ACC=1 go test ./internal/provider -v -run TestAccApiKeyResource
 TF_ACC=1 go test ./internal/provider -v -run TestAccLogsPipelineResource
+TF_ACC=1 go test ./internal/provider -v -run TestAccLogsQuotaResource
+TF_ACC=1 go test ./internal/provider -v -run TestAccLogsQuotaSettingsResource
 TF_ACC=1 go test ./internal/provider -v -run TestAccMetricsAggregationResource
 TF_ACC=1 go test ./internal/provider -v -run TestAccMetricsPipelineResource
 TF_ACC=1 go test ./internal/provider -v -run TestAccIngestionKeyResource

@@ -264,6 +264,13 @@ type ApiClient interface {
 	// Storage Management (per data type; GET/PUT only, no delete)
 	GetStorageManagementPolicy(ctx context.Context, dataType string) (*models.StorageManagementPolicyResponse, error)
 	UpdateStorageManagementPolicy(ctx context.Context, dataType string, req *models.StorageManagementPolicyRequest) (*models.StorageManagementPolicyResponse, error)
+
+	CreateLogsQuota(ctx context.Context, req *models.IngestionQuotaRequest) (*models.IngestionQuota, error)
+	GetLogsQuota(ctx context.Context, id string) (*models.IngestionQuota, error)
+	UpdateLogsQuota(ctx context.Context, id string, req *models.IngestionQuotaRequest) (*models.IngestionQuota, error)
+	DeleteLogsQuota(ctx context.Context, id string) error
+	GetLogsQuotaSettings(ctx context.Context) (*models.IngestionQuotaSettings, error)
+	UpdateLogsQuotaSettings(ctx context.Context, req *models.IngestionQuotaSettingsRequest) (*models.IngestionQuotaSettingsUpdated, error)
 }
 
 // SdkClientWrapper implements ApiClient using the Groundcover Go SDK.

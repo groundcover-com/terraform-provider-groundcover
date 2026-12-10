@@ -454,61 +454,7 @@ func (r *monitorV2Resource) Schema(_ context.Context, _ resource.SchemaRequest, 
 						Optional:            true,
 						ElementType:         types.StringType,
 					},
-					"connected_app_params": schema.MapNestedAttribute{
-						MarkdownDescription: "Per-connected-app delivery options keyed by connected app ID.",
-						Optional:            true,
-						NestedObject: schema.NestedAttributeObject{
-							Attributes: map[string]schema.Attribute{
-								"channels": schema.ListNestedAttribute{
-									MarkdownDescription: "Slack channels to notify for this connected app.",
-									Optional:            true,
-									NestedObject: schema.NestedAttributeObject{
-										Attributes: map[string]schema.Attribute{
-											"id": schema.StringAttribute{
-												MarkdownDescription: "Slack channel ID used for delivery.",
-												Required:            true,
-											},
-											"name": schema.StringAttribute{
-												MarkdownDescription: "Channel display name shown by channel selectors; optional.",
-												Optional:            true,
-											},
-										},
-									},
-								},
-								"team_id": schema.StringAttribute{
-									MarkdownDescription: "Linear team that receives created issues.",
-									Optional:            true,
-								},
-								"assignee_id": schema.StringAttribute{
-									MarkdownDescription: "Linear user to assign created/updated issues to.",
-									Optional:            true,
-								},
-								"delegate_id": schema.StringAttribute{
-									MarkdownDescription: "Linear agent to delegate created/updated issues to.",
-									Optional:            true,
-								},
-								"project_id": schema.StringAttribute{
-									MarkdownDescription: "Linear project to assign created/updated issues to.",
-									Optional:            true,
-								},
-								"resolved_status_id": schema.StringAttribute{
-									MarkdownDescription: "Linear status used when auto-resolving issues.",
-									Optional:            true,
-								},
-								"label_ids": schema.ListAttribute{
-									MarkdownDescription: "Linear label IDs to assign to created/updated issues.",
-									Optional:            true,
-									ElementType:         types.StringType,
-								},
-								"auto_resolve": schema.BoolAttribute{
-									MarkdownDescription: "Whether resolved monitor issues transition the linked Linear issues. Defaults to `false`.",
-									Optional:            true,
-									Computed:            true,
-									Default:             booldefault.StaticBool(false),
-								},
-							},
-						},
-					},
+					"connected_app_params": connectedAppParamsAttribute(),
 					"status_filters": schema.ListAttribute{
 						MarkdownDescription: "Issue statuses that should notify.",
 						Optional:            true,
@@ -1878,5 +1824,63 @@ func monitorV2IsInternalAnnotation(key string) bool {
 		return true
 	default:
 		return false
+	}
+}
+
+func connectedAppParamsAttribute() schema.MapNestedAttribute {
+	return schema.MapNestedAttribute{
+		MarkdownDescription: "Per-connected-app delivery options keyed by connected app ID.",
+		Optional:            true,
+		NestedObject: schema.NestedAttributeObject{
+			Attributes: map[string]schema.Attribute{
+				"channels": schema.ListNestedAttribute{
+					MarkdownDescription: "Slack channels to notify for this connected app.",
+					Optional:            true,
+					NestedObject: schema.NestedAttributeObject{
+						Attributes: map[string]schema.Attribute{
+							"id": schema.StringAttribute{
+								MarkdownDescription: "Slack channel ID used for delivery.",
+								Required:            true,
+							},
+							"name": schema.StringAttribute{
+								MarkdownDescription: "Channel display name shown by channel selectors; optional.",
+								Optional:            true,
+							},
+						},
+					},
+				},
+				"team_id": schema.StringAttribute{
+					MarkdownDescription: "Linear team that receives created issues.",
+					Optional:            true,
+				},
+				"assignee_id": schema.StringAttribute{
+					MarkdownDescription: "Linear user to assign created/updated issues to.",
+					Optional:            true,
+				},
+				"delegate_id": schema.StringAttribute{
+					MarkdownDescription: "Linear agent to delegate created/updated issues to.",
+					Optional:            true,
+				},
+				"project_id": schema.StringAttribute{
+					MarkdownDescription: "Linear project to assign created/updated issues to.",
+					Optional:            true,
+				},
+				"resolved_status_id": schema.StringAttribute{
+					MarkdownDescription: "Linear status used when auto-resolving issues.",
+					Optional:            true,
+				},
+				"label_ids": schema.ListAttribute{
+					MarkdownDescription: "Linear label IDs to assign to created/updated issues.",
+					Optional:            true,
+					ElementType:         types.StringType,
+				},
+				"auto_resolve": schema.BoolAttribute{
+					MarkdownDescription: "Whether resolved monitor issues transition the linked Linear issues. Defaults to `false`.",
+					Optional:            true,
+					Computed:            true,
+					Default:             booldefault.StaticBool(false),
+				},
+			},
+		},
 	}
 }
