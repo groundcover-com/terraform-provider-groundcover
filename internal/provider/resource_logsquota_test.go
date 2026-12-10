@@ -258,6 +258,94 @@ func TestLogsQuotaReadReportsNotificationDrift(t *testing.T) {
 	}
 }
 
+func TestLogsQuotaKeepsEmptyConnectedAppValuesTheAPIStoresAsAbsent(t *testing.T) {
+	paramsType := types.ObjectType{AttrTypes: monitorV2ConnectedAppDeliveryOptionsAttrTypes()}
+	channelsType := types.ListType{ElemType: types.ObjectType{AttrTypes: monitorV2ConnectedAppChannelAttrTypes()}}
+	emptyEntry := types.ObjectValueMust(paramsType.AttrTypes, map[string]attr.Value{
+		"channels":           types.ListValueMust(channelsType.ElemType, nil),
+		"team_id":            types.StringValue(""),
+		"assignee_id":        types.StringNull(),
+		"delegate_id":        types.StringNull(),
+		"project_id":         types.StringNull(),
+		"resolved_status_id": types.StringNull(),
+		"label_ids":          types.ListValueMust(types.StringType, nil),
+		"auto_resolve":       types.BoolValue(false),
+	})
+	cases := []struct {
+		name      string
+		planned   types.Map
+		apiParams models.ConnectedAppParams
+	}{
+		{"empty map", types.MapValueMust(paramsType, map[string]attr.Value{}), nil},
+		{"entry with empty lists and strings", types.MapValueMust(paramsType, map[string]attr.Value{"app-1": emptyEntry}), models.ConnectedAppParams{"app-1": {}}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			mock := &logsQuotaMockClient{quota: logsQuotaTestAPIQuota(&models.IngestionQuotaNotifications{
+				WarningEnabled: true, WarningPercent: 70, BlockEnabled: true, Method: "connectedApps",
+				ConnectedApps: []string{"app-1"}, ConnectedAppParams: tc.apiParams,
+			})}
+			plan := logsQuotaTestPlan()
+			plan.Notifications = &logsQuotaNotificationsModel{
+				Method:             types.StringValue("connectedApps"),
+				ConnectedApps:      types.ListValueMust(types.StringType, stringValues([]string{"app-1"})),
+				ConnectedAppParams: tc.planned,
+				WarningEnabled:     types.BoolValue(true),
+				WarningPercent:     types.Int64Value(70),
+				BlockEnabled:       types.BoolValue(true),
+			}
+
+			createResp := &fwresource.CreateResponse{State: tfsdk.State{Schema: logsQuotaTestSchemaState(t, plan).Schema}}
+			(&logsQuotaResource{client: mock}).Create(context.Background(),
+				fwresource.CreateRequest{Plan: tfsdk.Plan(logsQuotaTestSchemaState(t, plan))}, createResp)
+			if createResp.Diagnostics.HasError() {
+				t.Fatalf("unexpected diagnostics: %v", createResp.Diagnostics)
+			}
+			created := logsQuotaTestStateModel(t, createResp.State)
+			if !created.Notifications.ConnectedAppParams.Equal(tc.planned) {
+				t.Fatalf("connected_app_params after create = %v, want the planned %v", created.Notifications.ConnectedAppParams, tc.planned)
+			}
+
+			readResp := &fwresource.ReadResponse{State: createResp.State}
+			(&logsQuotaResource{client: mock}).Read(context.Background(), fwresource.ReadRequest{State: createResp.State}, readResp)
+			if readResp.Diagnostics.HasError() {
+				t.Fatalf("unexpected diagnostics: %v", readResp.Diagnostics)
+			}
+			if got := logsQuotaTestStateModel(t, readResp.State).Notifications.ConnectedAppParams; !got.Equal(tc.planned) {
+				t.Fatalf("connected_app_params after refresh = %v, want %v", got, tc.planned)
+			}
+		})
+	}
+}
+
+func TestLogsQuotaReadReportsConnectedAppParamsDriftFromAnEmptyMap(t *testing.T) {
+	channelID := "C123"
+	mock := &logsQuotaMockClient{quota: logsQuotaTestAPIQuota(&models.IngestionQuotaNotifications{
+		WarningEnabled: true, WarningPercent: 70, BlockEnabled: true, Method: "connectedApps", ConnectedApps: []string{"app-1"},
+		ConnectedAppParams: models.ConnectedAppParams{"app-1": {Channels: []*models.ConnectedAppChannel{{ID: &channelID}}}},
+	})}
+	prior := logsQuotaTestPlan()
+	prior.ID = types.StringValue("quota-1")
+	prior.Notifications = &logsQuotaNotificationsModel{
+		Method:             types.StringValue("connectedApps"),
+		ConnectedApps:      types.ListValueMust(types.StringType, stringValues([]string{"app-1"})),
+		ConnectedAppParams: types.MapValueMust(types.ObjectType{AttrTypes: monitorV2ConnectedAppDeliveryOptionsAttrTypes()}, map[string]attr.Value{}),
+		WarningEnabled:     types.BoolValue(true),
+		WarningPercent:     types.Int64Value(70),
+		BlockEnabled:       types.BoolValue(true),
+	}
+
+	resp := &fwresource.ReadResponse{State: logsQuotaTestSchemaState(t, prior)}
+	(&logsQuotaResource{client: mock}).Read(context.Background(), fwresource.ReadRequest{State: logsQuotaTestSchemaState(t, prior)}, resp)
+
+	if resp.Diagnostics.HasError() {
+		t.Fatalf("unexpected diagnostics: %v", resp.Diagnostics)
+	}
+	if got := logsQuotaTestStateModel(t, resp.State).Notifications.ConnectedAppParams; len(got.Elements()) != 1 {
+		t.Fatalf("connected_app_params = %v, want the app set out of band", got)
+	}
+}
+
 func TestLogsQuotaReadRemovesQuotaThatNoLongerExists(t *testing.T) {
 	mock := &logsQuotaMockClient{getErr: ErrNotFound}
 	prior := logsQuotaTestPlan()

@@ -13,6 +13,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework-validators/int64validator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/setvalidator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
@@ -414,7 +415,7 @@ func logsQuotaModelFromAPI(ctx context.Context, q *models.IngestionQuota, prior 
 		Limit:         types.Int64Value(q.Limit),
 		GroupBy:       groupBy,
 		SettingsID:    prior.SettingsID,
-		Notifications: logsQuotaNotificationsFromSDK(ctx, q.Notifications, prior.Notifications == nil, diags),
+		Notifications: logsQuotaNotificationsFromSDK(ctx, q.Notifications, prior.Notifications, diags),
 		IsProvisioned: types.BoolValue(q.IsProvisioned),
 		CreatedBy:     types.StringValue(q.CreatedBy),
 		CreatedAt:     types.StringValue(q.CreatedAt.String()),
@@ -423,22 +424,38 @@ func logsQuotaModelFromAPI(ctx context.Context, q *models.IngestionQuota, prior 
 	}
 }
 
-func logsQuotaNotificationsFromSDK(ctx context.Context, n *models.IngestionQuotaNotifications, omittedBefore bool, diags *diag.Diagnostics) *logsQuotaNotificationsModel {
-	if n == nil || (omittedBefore && logsQuotaNotificationsAreDefault(n)) {
+func logsQuotaNotificationsFromSDK(ctx context.Context, n *models.IngestionQuotaNotifications, prior *logsQuotaNotificationsModel, diags *diag.Diagnostics) *logsQuotaNotificationsModel {
+	if n == nil || (prior == nil && logsQuotaNotificationsAreDefault(n)) {
 		return nil
 	}
 	method := n.Method
 	if method == "" {
 		method = logsQuotaMethodNone
 	}
+	connectedApps := monitorV2StringListType(ctx, n.ConnectedApps, diags)
+	connectedAppParams := monitorV2ConnectedAppParamsType(ctx, n.ConnectedAppParams, diags)
+	if prior != nil {
+		if logsQuotaKnownNonNull(prior.ConnectedApps) &&
+			monitorV2StringListType(ctx, monitorV2StringList(ctx, prior.ConnectedApps, diags), diags).Equal(connectedApps) {
+			connectedApps = prior.ConnectedApps
+		}
+		if logsQuotaKnownNonNull(prior.ConnectedAppParams) &&
+			monitorV2ConnectedAppParamsType(ctx, monitorV2ConnectedAppParamsToSDK(ctx, prior.ConnectedAppParams, diags), diags).Equal(connectedAppParams) {
+			connectedAppParams = prior.ConnectedAppParams
+		}
+	}
 	return &logsQuotaNotificationsModel{
 		Method:             types.StringValue(method),
-		ConnectedApps:      monitorV2StringListType(ctx, n.ConnectedApps, diags),
-		ConnectedAppParams: monitorV2ConnectedAppParamsType(ctx, n.ConnectedAppParams, diags),
+		ConnectedApps:      connectedApps,
+		ConnectedAppParams: connectedAppParams,
 		WarningEnabled:     types.BoolValue(n.WarningEnabled),
 		WarningPercent:     types.Int64Value(n.WarningPercent),
 		BlockEnabled:       types.BoolValue(n.BlockEnabled),
 	}
+}
+
+func logsQuotaKnownNonNull(v attr.Value) bool {
+	return !v.IsNull() && !v.IsUnknown()
 }
 
 func logsQuotaNotificationsAreDefault(n *models.IngestionQuotaNotifications) bool {

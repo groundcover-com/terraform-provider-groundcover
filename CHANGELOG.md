@@ -1,4 +1,4 @@
-## 1.25.2
+## 1.26.0
 
 * `groundcover_monitor`, `groundcover_monitor_v2` and `groundcover_monitor_v2_json`: reading a monitor with an empty ID now reports it as not found without calling the API. Since 1.25.1 this failed with a 400, so Crossplane could not create monitors.
 * Added `groundcover_logs_quota` to cap the logs, or bytes of logs, that a query matches per hour or day, with warning and block notifications.
