@@ -28,10 +28,16 @@ const (
 var (
 	// Match valid Go duration patterns: h, m, s in proper order (not all required)
 	// Examples: "1h", "30m", "45s", "1h30m", "2h15m30s", "5m30s"
-	// Sub-second units (ms, us, µs, μs, ns) come first so "100ms" is matched whole
-	// instead of being split into "100m" + "s"; they are left unchanged.
-	timeRegex      = regexp.MustCompile(`\d+(?:ms|us|µs|μs|ns)|\d+h(?:\d+m)?(?:\d+s)?|\d+m(?:\d+s)?|\d+s`)
-	subSecondRegex = regexp.MustCompile(`^\d+(?:ms|us|µs|μs|ns)$`)
+	// Sub-second units (ms, us, µs, μs, ns) come before minute alternatives at each
+	// position so "100ms", "1h500ms", and "2m500ms" match whole instead of being
+	// split into "<n>m" + stray "s"; any match ending in a sub-second unit is left unchanged.
+	timeRegex = regexp.MustCompile(
+		`\d+(?:ms|us|µs|μs|ns)|` +
+			`\d+h(?:\d+(?:ms|us|µs|μs|ns)|\d+m(?:\d+(?:ms|us|µs|μs|ns)|\d+s(?:\d+(?:ms|us|µs|μs|ns))?)?|\d+s(?:\d+(?:ms|us|µs|μs|ns))?)?|` +
+			`\d+m(?:\d+(?:ms|us|µs|μs|ns)|\d+s(?:\d+(?:ms|us|µs|μs|ns))?)?|` +
+			`\d+s(?:\d+(?:ms|us|µs|μs|ns))?`,
+	)
+	subSecondRegex = regexp.MustCompile(`\d+(?:ms|us|µs|μs|ns)$`)
 	componentRegex = regexp.MustCompile(`(\d+)([hms])`)
 	zeroRegex      = regexp.MustCompile(`^0[hms]$`)
 
@@ -543,13 +549,14 @@ func NormalizeTimeStringsInYaml(yamlString string) string {
 	// does not understand the "d" unit.
 	yamlString = normalizeDayDurations(yamlString)
 	result := timeRegex.ReplaceAllStringFunc(yamlString, func(match string) string {
-		if isSubSecondDuration(match) {
+		prefix, suffix, hasSubSec := splitSubSecondSuffix(match)
+		if hasSubSec && prefix == "" {
 			return match
 		}
 		// Try to parse as duration to validate it's a valid duration
-		if _, err := time.ParseDuration(match); err == nil {
+		if _, err := time.ParseDuration(prefix); err == nil {
 			// Split into components and filter out zero components
-			components := componentRegex.FindAllString(match, -1)
+			components := componentRegex.FindAllString(prefix, -1)
 
 			var filteredComponents []string
 			for _, component := range components {
@@ -560,10 +567,13 @@ func NormalizeTimeStringsInYaml(yamlString string) string {
 			}
 
 			if len(filteredComponents) == 0 {
+				if suffix != "" {
+					return suffix
+				}
 				return "0s"
 			}
 
-			normalized := strings.Join(filteredComponents, "")
+			normalized := strings.Join(filteredComponents, "") + suffix
 
 			// Validate that the normalized string is still a valid duration
 			if _, err := time.ParseDuration(normalized); err == nil {
@@ -1085,10 +1095,15 @@ func checkedDurationHours(count, hoursPerUnit, trailingHours int) (int, bool) {
 	return count*hoursPerUnit + trailingHours, true
 }
 
-// isSubSecondDuration reports whether a timeRegex match is a sub-second token
-// (e.g. "100ms"), which has no h/m/s components to normalize.
-func isSubSecondDuration(match string) bool {
-	return subSecondRegex.MatchString(match)
+// splitSubSecondSuffix separates a trailing sub-second unit (e.g. "500ms") from
+// a timeRegex match so the leading h/m/s prefix can still be normalized while
+// the sub-second token itself is preserved verbatim.
+func splitSubSecondSuffix(match string) (prefix, suffix string, ok bool) {
+	loc := subSecondRegex.FindStringIndex(match)
+	if loc == nil {
+		return match, "", false
+	}
+	return match[:loc[0]], match[loc[0]:], true
 }
 
 // normalizeTimeString normalizes a single time string
@@ -1098,11 +1113,12 @@ func normalizeTimeString(s string) string {
 	// Convert bare day durations (e.g. "1d") to hours.
 	s = normalizeDayDurations(s)
 	return timeRegex.ReplaceAllStringFunc(s, func(match string) string {
-		if isSubSecondDuration(match) {
+		prefix, suffix, hasSubSec := splitSubSecondSuffix(match)
+		if hasSubSec && prefix == "" {
 			return match
 		}
 		// Try to parse as duration to validate it's a valid duration
-		if duration, err := time.ParseDuration(match); err == nil {
+		if duration, err := time.ParseDuration(prefix); err == nil {
 			// Convert back to string and parse components
 			durationStr := duration.String()
 
@@ -1118,10 +1134,13 @@ func normalizeTimeString(s string) string {
 			}
 
 			if len(filteredComponents) == 0 {
+				if suffix != "" {
+					return suffix
+				}
 				return "0s"
 			}
 
-			result := strings.Join(filteredComponents, "")
+			result := strings.Join(filteredComponents, "") + suffix
 
 			// Validate that the normalized string is still a valid duration
 			if _, err := time.ParseDuration(result); err == nil {

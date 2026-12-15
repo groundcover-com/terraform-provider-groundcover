@@ -1783,9 +1783,12 @@ func TestNormalizeTimeString_SubSecond(t *testing.T) {
 	}
 
 	mixed := map[string]string{
-		"1s500ms":    "1s500ms",
-		"1m0s500ms":  "1m500ms",
-		"1h30m500ms": "1h30m500ms",
+		"1s500ms":       "1s500ms",
+		"1m0s500ms":     "1m500ms",
+		"1h500ms":       "1h500ms",
+		"2m500ms":       "2m500ms",
+		"1h30m500ms":    "1h30m500ms",
+		"1h30m10s500ms": "1h30m10s500ms",
 	}
 	for in, want := range mixed {
 		if got := normalizeTimeString(in); got != want {
