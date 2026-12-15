@@ -28,7 +28,10 @@ const (
 var (
 	// Match valid Go duration patterns: h, m, s in proper order (not all required)
 	// Examples: "1h", "30m", "45s", "1h30m", "2h15m30s", "5m30s"
-	timeRegex      = regexp.MustCompile(`\d+h(?:\d+m)?(?:\d+s)?|\d+m(?:\d+s)?|\d+s`)
+	// Sub-second units (ms, us, µs, μs, ns) come first so "100ms" is matched whole
+	// instead of being split into "100m" + "s"; they are left unchanged.
+	timeRegex      = regexp.MustCompile(`\d+(?:ms|us|µs|μs|ns)|\d+h(?:\d+m)?(?:\d+s)?|\d+m(?:\d+s)?|\d+s`)
+	subSecondRegex = regexp.MustCompile(`^\d+(?:ms|us|µs|μs|ns)$`)
 	componentRegex = regexp.MustCompile(`(\d+)([hms])`)
 	zeroRegex      = regexp.MustCompile(`^0[hms]$`)
 
@@ -540,6 +543,9 @@ func NormalizeTimeStringsInYaml(yamlString string) string {
 	// does not understand the "d" unit.
 	yamlString = normalizeDayDurations(yamlString)
 	result := timeRegex.ReplaceAllStringFunc(yamlString, func(match string) string {
+		if isSubSecondDuration(match) {
+			return match
+		}
 		// Try to parse as duration to validate it's a valid duration
 		if _, err := time.ParseDuration(match); err == nil {
 			// Split into components and filter out zero components
@@ -1079,6 +1085,12 @@ func checkedDurationHours(count, hoursPerUnit, trailingHours int) (int, bool) {
 	return count*hoursPerUnit + trailingHours, true
 }
 
+// isSubSecondDuration reports whether a timeRegex match is a sub-second token
+// (e.g. "100ms"), which has no h/m/s components to normalize.
+func isSubSecondDuration(match string) bool {
+	return subSecondRegex.MatchString(match)
+}
+
 // normalizeTimeString normalizes a single time string
 func normalizeTimeString(s string) string {
 	// First convert human-readable durations to Go format
@@ -1086,6 +1098,9 @@ func normalizeTimeString(s string) string {
 	// Convert bare day durations (e.g. "1d") to hours.
 	s = normalizeDayDurations(s)
 	return timeRegex.ReplaceAllStringFunc(s, func(match string) string {
+		if isSubSecondDuration(match) {
+			return match
+		}
 		// Try to parse as duration to validate it's a valid duration
 		if duration, err := time.ParseDuration(match); err == nil {
 			// Convert back to string and parse components
