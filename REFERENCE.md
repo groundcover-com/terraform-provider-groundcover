@@ -60,6 +60,7 @@ resource "groundcover_policy" "my_policy" {
         *   `events` (Block, Optional): Data scope rules for events.
         *   `logs` (Block, Optional): Data scope rules for logs.
         *   `metrics` (Block, Optional): Data scope rules for metrics.
+        *   `rum` (Block, Optional): Real User Monitoring (RUM) data is unrestricted when omitted. Set `disabled = true` with `conditions = []` and `operator = "and"` to deny access.
         *   `traces` (Block, Optional): Data scope rules for traces.
         *   `workloads` (Block, Optional): Data scope rules for workloads.
 

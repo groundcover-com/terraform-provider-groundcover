@@ -157,6 +157,7 @@ Optional:
 - `events` (Attributes) Data scope rules for events. (see [below for nested schema](#nestedatt--data_scope--advanced--events))
 - `logs` (Attributes) Data scope rules for logs. (see [below for nested schema](#nestedatt--data_scope--advanced--logs))
 - `metrics` (Attributes) Data scope rules for metrics. (see [below for nested schema](#nestedatt--data_scope--advanced--metrics))
+- `rum` (Attributes) Data scope rules for Real User Monitoring (RUM). Set disabled to true to deny RUM data access. Omitting this scope leaves RUM data unrestricted. (see [below for nested schema](#nestedatt--data_scope--advanced--rum))
 - `traces` (Attributes) Data scope rules for traces. (see [below for nested schema](#nestedatt--data_scope--advanced--traces))
 - `workloads` (Attributes) Data scope rules for workloads. (see [below for nested schema](#nestedatt--data_scope--advanced--workloads))
 
@@ -250,6 +251,39 @@ Required:
 
 <a id="nestedatt--data_scope--advanced--metrics--conditions--filters"></a>
 ### Nested Schema for `data_scope.advanced.metrics.conditions.filters`
+
+Required:
+
+- `op` (String) The filter operation (e.g., 'match').
+- `value` (String) The value to filter on.
+
+
+
+
+<a id="nestedatt--data_scope--advanced--rum"></a>
+### Nested Schema for `data_scope.advanced.rum`
+
+Required:
+
+- `conditions` (Attributes List) List of conditions for the data scope. (see [below for nested schema](#nestedatt--data_scope--advanced--rum--conditions))
+- `operator` (String) Logical operator (e.g., 'and', 'or').
+
+Optional:
+
+- `disabled` (Boolean) Whether this data type is disabled (no data access). When true, users have no access to this data type.
+
+<a id="nestedatt--data_scope--advanced--rum--conditions"></a>
+### Nested Schema for `data_scope.advanced.rum.conditions`
+
+Required:
+
+- `filters` (Attributes List) List of filter criteria for the condition. (see [below for nested schema](#nestedatt--data_scope--advanced--rum--conditions--filters))
+- `key` (String) The key for the condition (e.g., 'environment').
+- `origin` (String) The origin of the key.
+- `type` (String) The type of the key.
+
+<a id="nestedatt--data_scope--advanced--rum--conditions--filters"></a>
+### Nested Schema for `data_scope.advanced.rum.conditions.filters`
 
 Required:
 
