@@ -1,5 +1,6 @@
 ## 1.25.2
 
+* Added `data_scope.advanced.rum` to `groundcover_policy` to filter or disable Real User Monitoring (RUM) data independently of other signals.
 * `groundcover_monitor`, `groundcover_monitor_v2` and `groundcover_monitor_v2_json`: reading a monitor with an empty ID now reports it as not found without calling the API. Since 1.25.1 this failed with a 400, so Crossplane could not create monitors.
 
 ## 1.25.1

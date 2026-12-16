@@ -8,6 +8,7 @@ Basic usage examples can be found in the `examples/` directory:
 
 *   **Policy Resource:** [`examples/resources/groundcover_policy/resource.tf`](./examples/resources/groundcover_policy/resource.tf)
     *   Demonstrates how to define a `groundcover_policy` resource, including roles, data scope, sensitive log attribute access, and feature permission overrides.
+    *   The [advanced policy example](./examples/resources/groundcover_policy/resource_advanced.tf) shows how to disable Real User Monitoring (RUM) data access separately from other signals.
 *   **ServiceAccount Resource:** [`examples/resources/groundcover_serviceaccount/resource.tf`](./examples/resources/groundcover_serviceaccount/resource.tf)
     *   Shows how to create and manage service accounts with associated policies.
 *   **API Key Resource:** [`examples/resources/groundcover_apikey/resource.tf`](./examples/resources/groundcover_apikey/resource.tf)

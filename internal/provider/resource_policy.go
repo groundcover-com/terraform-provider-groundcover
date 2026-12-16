@@ -80,6 +80,7 @@ type advancedDataScopeModel struct {
 	Events    types.Object `tfsdk:"events"`
 	Logs      types.Object `tfsdk:"logs"`
 	Metrics   types.Object `tfsdk:"metrics"`
+	Rum       types.Object `tfsdk:"rum"`
 	Traces    types.Object `tfsdk:"traces"`
 	Workloads types.Object `tfsdk:"workloads"`
 }
@@ -242,6 +243,11 @@ func (r *policyResource) Schema(ctx context.Context, req resource.SchemaRequest,
 							},
 							"metrics": schema.SingleNestedAttribute{
 								MarkdownDescription: "Data scope rules for metrics.",
+								Optional:            true,
+								Attributes:          groupSchemaAttributes(),
+							},
+							"rum": schema.SingleNestedAttribute{
+								MarkdownDescription: "Data scope rules for Real User Monitoring (RUM). Set disabled to true to deny RUM data access. Omitting this scope leaves RUM data unrestricted.",
 								Optional:            true,
 								Attributes:          groupSchemaAttributes(),
 							},
@@ -723,7 +729,7 @@ func mapModelDataScopeToApiDataScope(ctx context.Context, modelDataScope types.O
 
 		apiAdvancedScope := &models.AdvancedDataScope{}
 
-		// Map each data type group (events, logs, metrics, traces, workloads)
+		// Map each configured data type group.
 		if !advancedPlan.Events.IsNull() && !advancedPlan.Events.IsUnknown() {
 			apiAdvancedScope.Events = mapGroupModelToApiGroup(ctx, advancedPlan.Events, &diags)
 		}
@@ -732,6 +738,9 @@ func mapModelDataScopeToApiDataScope(ctx context.Context, modelDataScope types.O
 		}
 		if !advancedPlan.Metrics.IsNull() && !advancedPlan.Metrics.IsUnknown() {
 			apiAdvancedScope.Metrics = mapGroupModelToApiGroup(ctx, advancedPlan.Metrics, &diags)
+		}
+		if !advancedPlan.Rum.IsNull() && !advancedPlan.Rum.IsUnknown() {
+			apiAdvancedScope.Rum = mapGroupModelToApiGroup(ctx, advancedPlan.Rum, &diags)
 		}
 		if !advancedPlan.Traces.IsNull() && !advancedPlan.Traces.IsUnknown() {
 			apiAdvancedScope.Traces = mapGroupModelToApiGroup(ctx, advancedPlan.Traces, &diags)
@@ -1070,6 +1079,7 @@ func advancedDataScopeAttrTypes() map[string]attr.Type {
 		"events":    groupType,
 		"logs":      groupType,
 		"metrics":   groupType,
+		"rum":       groupType,
 		"traces":    groupType,
 		"workloads": groupType,
 	}
