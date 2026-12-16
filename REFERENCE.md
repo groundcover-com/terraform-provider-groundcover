@@ -269,3 +269,60 @@ resource "groundcover_skill" "incident_response" {
 *   `is_organizational` (Boolean): Whether the Skill is available to the organization.
 *   `is_provisioned` (Boolean): Whether the Skill is managed by an external provisioner.
 *   `created_at`, `created_by`, `updated_at`, and `updated_by`: Audit metadata returned by the API.
+
+### `groundcover_logs_quota`
+
+Caps how many logs, or bytes of logs, matching a query are ingested per UTC hour or day. Once a group reaches the limit, its logs are dropped until the hour or day ends. Removing the resource deletes the quota.
+
+#### Example Usage
+
+```hcl
+resource "groundcover_logs_quota" "checkout_debug" {
+  name        = "checkout debug logs"
+  query       = "workload:checkout level:debug"
+  unit        = "bytes"
+  limit       = 10737418240
+  group_by    = ["namespace"]
+  settings_id = groundcover_logs_quota_settings.logs.id
+}
+```
+
+#### Arguments
+
+*   `name` (String, Required): Quota name, unique among the logs quotas.
+*   `query` (String, Required): gcQL query selecting the logs the quota counts.
+*   `unit` (String, Required): `count` or `bytes`.
+*   `limit` (Number, Required): Limit per interval, in the unit.
+*   `description` (String, Optional): Quota description.
+*   `enabled` (Boolean, Optional): Whether the quota counts and blocks. Defaults to `true`.
+*   `group_by` (Set of String, Optional): Any of `env`, `cluster`, `namespace`, `workload`, `level` and `source`.
+*   `settings_id` (String, Optional): `groundcover_logs_quota_settings.<name>.id`. Leaving it out warns at plan time.
+*   `notifications` (Block, Optional): `method` (`noNotifications`, `notificationRoutes` or `connectedApps`), `connected_apps`, `connected_app_params` (as in `groundcover_monitor_v2`), `warning_enabled`, `warning_percent` (1 to 99, default 70) and `block_enabled`.
+
+#### Attributes
+
+*   `id` (String): Quota ID, used for import.
+*   `is_provisioned` (Boolean): Whether groundcover marks the quota as managed by Terraform.
+*   `created_at`, `created_by`, `updated_at`, and `updated_by`: Audit metadata returned by the API.
+
+### `groundcover_logs_quota_settings`
+
+The interval every logs quota limit is per. The settings always exist: creating the resource adopts them, and destroying it only removes it from Terraform state.
+
+#### Example Usage
+
+```hcl
+resource "groundcover_logs_quota_settings" "logs" {
+  interval = "day"
+}
+```
+
+#### Arguments
+
+*   `interval` (String, Required): `hour` or `day`.
+
+#### Attributes
+
+*   `id` (String): Always `logs`, used for import.
+*   `is_provisioned` (Boolean): Whether groundcover marks the settings as managed by Terraform.
+*   `updated_at` and `updated_by`: Audit metadata returned by the API.

@@ -55,6 +55,8 @@ jobs:
             run_regex: '^TestAccDataIntegrationResource.*$'
           - name: logs-pipeline
             run_regex: '^TestAccLogsPipelineResource.*$'
+          - name: logs-quota
+            run_regex: '^TestAccLogsQuota.*$'
           - name: metrics-aggregation
             run_regex: '^TestAccMetricsAggregationResource.*$'
           - name: metrics-pipeline

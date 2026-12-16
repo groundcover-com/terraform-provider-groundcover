@@ -40,6 +40,8 @@ var knownDynamicAttrs = map[string]bool{
 var knownNestedMapAttrs = map[string]bool{
 	// The nested-map original; groundcover_monitor_v2_json exposes this as a JSON string (BE-2288).
 	"groundcover_monitor_v2.notification_settings.connected_app_params": true,
+	// Quotas are Terraform-only and not exposed via Crossplane, so they have no JSON-string twin.
+	"groundcover_logs_quota.notifications.connected_app_params": true,
 }
 
 // TestNoUnexpectedDynamicAttributes fails when a resource exposes a types.Dynamic attribute

@@ -95,3 +95,5 @@ require (
 	google.golang.org/grpc v1.81.1 // indirect
 	google.golang.org/protobuf v1.36.11 // indirect
 )
+
+replace github.com/groundcover-com/groundcover-sdk-go => /home/zeltser/projects/gp-sen-1362-prov-api/sdk
