@@ -31,7 +31,7 @@ jobs:
         uses: groundcover-com/groundcover-github-action@v5
         with:
           groundcoverEndpoint: ${{ vars.GC_OTLP_ENDPOINT }}
-          apiKey: ${{ secrets.GC_OTLP_APIKEY }}
+          apiKey: ${{ secrets.GC_OTLP_INGESTION_KEY }}
           exportLogs: "true"
           githubToken: ${{ github.token }}
           runId: ${{ github.event.workflow_run.id }}
