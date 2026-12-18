@@ -38,4 +38,3 @@ jobs:
           # Jobs that upload JUnit reports as test-reports-<job> artifacts get a
           # span per test under the job.
           testResultsArtifactPrefix: "test-reports-"
-          groundcoverTenantUUID: f038dbeb-8971-42fa-aede-b50ad4734d86
