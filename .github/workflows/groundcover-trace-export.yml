@@ -1,0 +1,40 @@
+name: groundcover Trace Export
+
+on:
+  workflow_run:
+    workflows:
+      - "BE-4193 Router Probe"
+      - "Go CI"
+      - "Release"
+      - "Tests"
+    types:
+      - completed
+
+permissions:
+  actions: read
+  checks: read
+  contents: read
+  issues: write
+  pull-requests: write
+
+jobs:
+  groundcover-export:
+    name: Export Traces (groundcover)
+    # A skipped run has no jobs worth tracing. A fork's run is skipped too: its
+    # artifacts are untrusted input to a job that holds the ingestion key.
+    if: >-
+      github.event.workflow_run.conclusion != 'skipped' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - name: Export workflow traces
+        uses: groundcover-com/groundcover-github-action@v5
+        with:
+          groundcoverEndpoint: ${{ vars.GC_OTLP_ENDPOINT }}
+          apiKey: ${{ secrets.GC_OTLP_INGESTION_KEY }}
+          exportLogs: "true"
+          githubToken: ${{ github.token }}
+          runId: ${{ github.event.workflow_run.id }}
+          # Jobs that upload JUnit reports as test-reports-<job> artifacts get a
+          # span per test under the job.
+          testResultsArtifactPrefix: "test-reports-"
