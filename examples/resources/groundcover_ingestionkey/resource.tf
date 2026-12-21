@@ -41,6 +41,17 @@ resource "groundcover_ingestionkey" "example" {
   tags = ["terraform", "example", "sensor"]
 }
 
+# Example sensor key limited to one customer cluster. A sensor that uses it for another cluster or env is refused.
+resource "groundcover_ingestionkey" "scoped" {
+  name          = "terraform-provider-scoped-ingestion-key"
+  type          = "sensor"
+  remote_config = true # Required for cluster and env
+
+  # Omit env to allow every env. env = "" limits the key to clusters installed without an env.
+  cluster = "customer-cluster-1"
+  env     = "prod"
+}
+
 # Example Ingestion Key with minimal configuration
 resource "groundcover_ingestionkey" "minimal" {
   name = "terraform-provider-minimal-key"

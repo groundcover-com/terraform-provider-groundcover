@@ -20,7 +20,7 @@ Basic usage examples can be found in the `examples/` directory:
 *   **Monitor V2 (JSON) Resource:** [`examples/resources/groundcover_monitor_v2_json/resource.tf`](./examples/resources/groundcover_monitor_v2_json/resource.tf)
     *   Same as Monitor V2, but `notification_settings.connected_app_params` is a JSON string — for generated configs or tooling that can't model dynamic objects (e.g. Crossplane).
 *   **Ingestion Key Resource:** [`examples/resources/groundcover_ingestionkey/resource.tf`](./examples/resources/groundcover_ingestionkey/resource.tf)
-    *   Demonstrates how to create and manage ingestion keys for data ingestion.
+    *   Demonstrates how to create and manage ingestion keys for data ingestion, including a sensor key limited to one cluster and env.
 *   **Logs Pipeline Resource:** [`examples/resources/groundcover_logspipeline/resource.tf`](./examples/resources/groundcover_logspipeline/resource.tf)
     *   Shows how to mark log attributes with `sensitive()` and customize their mask.
 *   **Traces Pipeline Resource:** [`examples/resources/groundcover_tracespipeline/resource.tf`](./examples/resources/groundcover_tracespipeline/resource.tf)

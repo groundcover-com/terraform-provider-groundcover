@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/groundcover-com/groundcover-sdk-go/pkg/models"
+	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
@@ -13,15 +14,20 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 )
 
 var (
-	_ resource.Resource                = &ingestionKeyResource{}
-	_ resource.ResourceWithConfigure   = &ingestionKeyResource{}
-	_ resource.ResourceWithImportState = &ingestionKeyResource{}
+	_ resource.Resource                   = &ingestionKeyResource{}
+	_ resource.ResourceWithConfigure      = &ingestionKeyResource{}
+	_ resource.ResourceWithImportState    = &ingestionKeyResource{}
+	_ resource.ResourceWithValidateConfig = &ingestionKeyResource{}
 )
+
+// The API refuses a scope longer than this, and "*", which no key may name.
+const ingestionKeyScopeMaxLength = 253
 
 func NewIngestionKeyResource() resource.Resource {
 	return &ingestionKeyResource{}
@@ -39,6 +45,8 @@ type ingestionKeyResourceModel struct {
 	Key          types.String `tfsdk:"key"`
 	Type         types.String `tfsdk:"type"`
 	RemoteConfig types.Bool   `tfsdk:"remote_config"`
+	Cluster      types.String `tfsdk:"cluster"`
+	Env          types.String `tfsdk:"env"`
 	Tags         types.List   `tfsdk:"tags"`
 }
 
@@ -88,6 +96,32 @@ func (r *ingestionKeyResource) Schema(_ context.Context, _ resource.SchemaReques
 				Description: "Indicates if the ingestion key is configured for remote configuration.",
 				Optional:    true,
 				Computed:    true,
+			},
+			"cluster": schema.StringAttribute{
+				Description: "Limits the key's remote configuration to this cluster, as the sensor reports its name. " +
+					"A client that uses the key for another cluster is refused. Omit to allow every cluster. " +
+					"Requires remote configuration. Changing it replaces the key.",
+				Optional: true,
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.RequiresReplace(),
+				},
+				Validators: []validator.String{
+					stringvalidator.LengthBetween(1, ingestionKeyScopeMaxLength),
+					stringvalidator.NoneOf("*"),
+				},
+			},
+			"env": schema.StringAttribute{
+				Description: "Limits the key's remote configuration to this env, as the sensor reports its name. " +
+					"An empty string limits it to clusters installed without an env. Omit to allow every env. " +
+					"Requires remote configuration. Changing it replaces the key.",
+				Optional: true,
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.RequiresReplace(),
+				},
+				Validators: []validator.String{
+					stringvalidator.LengthAtMost(ingestionKeyScopeMaxLength),
+					stringvalidator.NoneOf("*"),
+				},
 			},
 			"tags": schema.ListAttribute{
 				Description: "Tags associated with the ingestion key.",
@@ -144,6 +178,8 @@ func (r *ingestionKeyResource) Create(ctx context.Context, req resource.CreateRe
 		Name:         &nameStr,
 		Type:         &typeStr,
 		RemoteConfig: remoteConfig,
+		Cluster:      plan.Cluster.ValueString(),
+		Env:          plan.Env.ValueStringPointer(),
 		Tags:         tags,
 	}
 
@@ -157,6 +193,11 @@ func (r *ingestionKeyResource) Create(ctx context.Context, req resource.CreateRe
 		return
 	}
 
+	resp.Diagnostics.Append(r.verifyCreatedScope(ctx, plan, result)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
 	// Map response back to state
 	state := ingestionKeyResourceModel{
 		ID:           types.StringValue(result.Name), // Use name as ID for ingestion keys
@@ -166,6 +207,8 @@ func (r *ingestionKeyResource) Create(ctx context.Context, req resource.CreateRe
 		Key:          types.StringValue(result.Key),
 		Type:         types.StringValue(result.Type),
 		RemoteConfig: types.BoolValue(result.RemoteConfig), // API always returns a bool
+		Cluster:      clusterToState(result.Cluster),
+		Env:          types.StringPointerValue(result.Env),
 	}
 
 	state.Tags, diags = r.tagsToList(ctx, result.Tags)
@@ -235,6 +278,8 @@ func (r *ingestionKeyResource) Read(ctx context.Context, req resource.ReadReques
 	state.Key = types.StringValue(ingestionKey.Key)
 	state.Type = types.StringValue(ingestionKey.Type)
 	state.RemoteConfig = types.BoolValue(ingestionKey.RemoteConfig)
+	state.Cluster = clusterToState(ingestionKey.Cluster)
+	state.Env = types.StringPointerValue(ingestionKey.Env)
 	state.Tags, diags = r.tagsToList(ctx, ingestionKey.Tags)
 	if diags.HasError() {
 		resp.Diagnostics.Append(diags...)
@@ -286,6 +331,89 @@ func (r *ingestionKeyResource) Delete(ctx context.Context, req resource.DeleteRe
 // ImportState imports the resource from its ID.
 func (r *ingestionKeyResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
 	resource.ImportStatePassthroughID(ctx, path.Root("name"), req, resp)
+}
+
+// ValidateConfig refuses a scope on a key without remote configuration, which the API answers with 400.
+func (r *ingestionKeyResource) ValidateConfig(ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse) {
+	var config ingestionKeyResourceModel
+	resp.Diagnostics.Append(req.Config.Get(ctx, &config)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	var scoped path.Path
+	switch {
+	case !config.Cluster.IsNull() && !config.Cluster.IsUnknown():
+		scoped = path.Root("cluster")
+	case !config.Env.IsNull() && !config.Env.IsUnknown():
+		scoped = path.Root("env")
+	default:
+		return
+	}
+
+	// Without remote_config, the API decides by type: only sensor keys get remote configuration.
+	var remoteConfig bool
+	switch {
+	case config.RemoteConfig.IsUnknown():
+		return
+	case !config.RemoteConfig.IsNull():
+		remoteConfig = config.RemoteConfig.ValueBool()
+	case config.Type.IsUnknown():
+		return
+	default:
+		remoteConfig = config.Type.ValueString() == "sensor"
+	}
+
+	if !remoteConfig {
+		resp.Diagnostics.AddAttributeError(
+			scoped,
+			"Scope requires remote configuration",
+			"cluster and env limit the key's remote configuration, which this key doesn't have. "+
+				"Set remote_config = true, or remove cluster and env.",
+		)
+	}
+}
+
+// verifyCreatedScope fails when the backend created the key without the scope that was asked for, which a backend
+// that predates scoped keys does silently. It deletes the key, since a broader key than asked for must not stay usable.
+func (r *ingestionKeyResource) verifyCreatedScope(ctx context.Context, plan ingestionKeyResourceModel, result *models.IngestionKeyResult) diag.Diagnostics {
+	var diags diag.Diagnostics
+
+	cluster, env := clusterToState(result.Cluster), types.StringPointerValue(result.Env)
+	if cluster.Equal(plan.Cluster) && env.Equal(plan.Env) {
+		return diags
+	}
+
+	name := plan.Name.ValueString()
+	summary := "Ingestion Key Created Without Its Scope"
+	detail := fmt.Sprintf("Asked for cluster %s and env %s, but the backend created the key with cluster %s and env %s. "+
+		"The backend may not support scoped ingestion keys yet.", scopeString(plan.Cluster), scopeString(plan.Env),
+		scopeString(cluster), scopeString(env))
+
+	if err := r.client.DeleteIngestionKey(ctx, &models.DeleteIngestionKeyRequest{Name: &name}); err != nil {
+		diags.AddError(summary, fmt.Sprintf("%s Deleting the key %q also failed, so delete it by hand: %s", detail, name, err.Error()))
+		return diags
+	}
+
+	diags.AddError(summary, detail+" The key was deleted.")
+	return diags
+}
+
+// clusterToState maps the API's cluster to state. The API omits it for a key that allows every cluster, and never
+// returns an empty cluster, so "" means none.
+func clusterToState(cluster string) types.String {
+	if cluster == "" {
+		return types.StringNull()
+	}
+	return types.StringValue(cluster)
+}
+
+// scopeString shows a scope value in an error, telling an omitted one apart from an empty one.
+func scopeString(value types.String) string {
+	if value.IsNull() {
+		return "(any)"
+	}
+	return fmt.Sprintf("%q", value.ValueString())
 }
 
 func (r *ingestionKeyResource) tagsFromList(ctx context.Context, listVal types.List) ([]string, diag.Diagnostics) {
