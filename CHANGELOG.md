@@ -2,6 +2,7 @@
 
 * `groundcover_ingestionkey`: new optional `cluster` and `env` attributes limit a key's remote configuration to one cluster and env. A sensor that uses the key for another cluster or env is refused. `env = ""` limits the key to clusters installed without an env, while omitting `env` allows every env. Changing either replaces the key. Both require remote configuration.
   * Requires a groundcover backend with scoped ingestion keys. An older backend creates the key without its scope; the provider then deletes it and fails the apply.
+* Updated `github.com/groundcover-com/groundcover-sdk-go` to `v1.689.0` for the ingestion key's `cluster` and `env` fields
 
 ## 1.25.2
 
