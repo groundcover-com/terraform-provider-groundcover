@@ -1,3 +1,7 @@
+## 1.25.3
+
+* Docs: `groundcover_dataintegration` CloudWatch metrics accept `period` and `length`, which set the datapoint granularity and how far back each scrape asks for.
+
 ## 1.25.2
 
 * Added `data_scope.advanced.rum` to `groundcover_policy` to filter or disable Real User Monitoring (RUM) data independently of other signals.

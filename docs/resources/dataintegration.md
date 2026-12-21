@@ -160,6 +160,10 @@ resource "groundcover_dataintegration" "cloudwatch_example" {
           {
             name       = "CPUUtilization"
             statistics = ["Average"]
+            # Optional, in seconds: one-minute datapoints on a five-minute scrape.
+            # length defaults to scrapeInterval, so it can be omitted.
+            period = 60
+            length = 300
           }
         ]
       }
@@ -1296,6 +1300,15 @@ Beyond `awsNamespaces` and `awsMetrics`, which are both checked against groundco
 | `apiConcurrencyLimits` | Caps concurrent AWS API calls for accounts that hit rate limits: `listMetrics` (default 1), `getMetricData` (5), `getMetricStatistics` (5), `listInventory` (10). Omitted keys keep their default |
 
 At least one of `awsNamespaces`, `awsMetrics` or `customNamespaces` must be set.
+
+Each metric in `awsMetrics` or `customNamespaces` also takes these optional keys, in **seconds**:
+
+| Key | Description |
+|---|---|
+| `period` | Granularity of the datapoints requested from CloudWatch. Defaults to the preset's period for that metric, otherwise `300` (or `scrapeInterval` when it is shorter). Set `60` to get one-minute datapoints while keeping a five-minute `scrapeInterval`: each scrape then stores five points. Periods under 300 need the AWS service to publish at that resolution (for RDS, detailed monitoring) |
+| `length` | How far back each scrape asks for. Defaults to `scrapeInterval` rounded up to whole periods, so consecutive scrapes leave no gap. Requires groundcover 1.13.471 or later |
+
+~> **Note:** The CloudWatch wizard in the groundcover app does not show `period` or `length`, and saving the integration from the app drops them. Manage these integrations from Terraform only.
 
 ## Redis Cloud Reference (`type = "rediscloudscrape"`)
 
