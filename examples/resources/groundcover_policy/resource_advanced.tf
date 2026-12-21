@@ -82,6 +82,13 @@ resource "groundcover_policy" "advanced_policy" {
         ]
       }
 
+      # Disable Real User Monitoring (RUM) data access.
+      rum = {
+        operator   = "and"
+        disabled   = true
+        conditions = []
+      }
+
       # Traces: Restrict to specific service
       traces = {
         operator = "and"

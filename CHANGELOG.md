@@ -1,7 +1,12 @@
+## 1.25.3
+
+* Fixed sub-second durations such as `100ms` being rewritten to invalid values like `1h40ms` in monitor YAML and `groundcover_monitor_v2` duration fields, causing perpetual diffs or API errors.
+
 ## 1.25.2
 
+* Added `data_scope.advanced.rum` to `groundcover_policy` to filter or disable Real User Monitoring (RUM) data independently of other signals.
 * `groundcover_monitor`, `groundcover_monitor_v2` and `groundcover_monitor_v2_json`: reading a monitor with an empty ID now reports it as not found without calling the API. Since 1.25.1 this failed with a 400, so Crossplane could not create monitors.
-* Fixed sub-second durations such as `100ms` being rewritten to invalid values like `1h40ms` in monitor YAML and `groundcover_monitor_v2` duration fields, causing perpetual diffs or API errors.
+* `groundcover_dashboard`: reading a dashboard with an empty ID now reports it as not found without calling the API. Before, the read failed with an unmarshal error, so Crossplane could not create dashboards.
 
 ## 1.25.1
 

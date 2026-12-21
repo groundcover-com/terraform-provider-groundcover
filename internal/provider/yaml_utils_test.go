@@ -1767,6 +1767,23 @@ ottlRules:
 	}
 }
 
+func TestNormalizeCompoundSubSecondDurations(t *testing.T) {
+	for _, prefix := range []string{"1h", "2m", "1h30m"} {
+		for _, unit := range []string{"ms", "us", "µs", "μs", "ns"} {
+			duration := prefix + "500" + unit
+			t.Run(duration, func(t *testing.T) {
+				if got := normalizeTimeString(duration); got != duration {
+					t.Errorf("normalizeTimeString(%q) = %q, want %q", duration, got, duration)
+				}
+				yaml := "for: " + duration
+				if got := NormalizeTimeStringsInYaml(yaml); got != yaml {
+					t.Errorf("NormalizeTimeStringsInYaml(%q) = %q, want %q", yaml, got, yaml)
+				}
+			})
+		}
+	}
+}
+
 func TestNormalizeTimeString_SubSecond(t *testing.T) {
 	inputs := []string{
 		"100ms", "90ms", "500ms", "0ms", "250us", "250\u00b5s", "250\u03bcs", "10ns", "1.5ms", "100.5us",

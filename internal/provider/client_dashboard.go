@@ -33,6 +33,10 @@ func (c *SdkClientWrapper) CreateDashboard(ctx context.Context, dashboard *model
 }
 
 func (c *SdkClientWrapper) GetDashboard(ctx context.Context, uuid string) (*models.View, error) {
+	// Crossplane reads with an empty id before creating; that URL redirects to the list endpoint.
+	if uuid == "" {
+		return nil, ErrNotFound
+	}
 	tflog.Debug(ctx, "Executing SDK Call: Get Dashboard", map[string]any{"uuid": uuid})
 
 	params := dashboards.NewGetDashboardParams().
