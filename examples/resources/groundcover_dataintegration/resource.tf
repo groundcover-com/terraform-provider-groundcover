@@ -80,6 +80,10 @@ resource "groundcover_dataintegration" "cloudwatch_example" {
           {
             name       = "CPUUtilization"
             statistics = ["Average"]
+            # Optional, in seconds: one-minute datapoints on a five-minute scrape.
+            # length defaults to scrapeInterval, so it can be omitted.
+            period = 60
+            length = 300
           }
         ]
       }
