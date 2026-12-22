@@ -21,7 +21,11 @@ import (
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 	"github.com/hashicorp/terraform-plugin-testing/helper/acctest"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
+	"github.com/hashicorp/terraform-plugin-testing/statecheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
+	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
 )
 
 func TestAccIngestionKeyResource(t *testing.T) {
@@ -246,6 +250,58 @@ resource "groundcover_ingestionkey" "test" {
   tags = []
 }
 `, name)
+}
+
+// An env of "" and an omitted env scope a key differently, so the backend must keep them apart through create,
+// import and refresh, and moving between them must replace the key.
+func TestAccIngestionKeyResource_scope(t *testing.T) {
+	name := acctest.RandomWithPrefix("test-ingestionkey-scope")
+	cluster := acctest.RandomWithPrefix("tf-acc-cluster")
+	address := "groundcover_ingestionkey.test"
+
+	resource.Test(t, resource.TestCase{
+		PreCheck: func() {
+			testAccPreCheckIngestionKey(t)
+		},
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactoriesWithInCloudBackend(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccIngestionKeyResourceConfig_scope(name, cluster, `env = ""`),
+				ConfigStateChecks: []statecheck.StateCheck{
+					statecheck.ExpectKnownValue(address, tfjsonpath.New("cluster"), knownvalue.StringExact(cluster)),
+					statecheck.ExpectKnownValue(address, tfjsonpath.New("env"), knownvalue.StringExact("")),
+				},
+			},
+			{
+				ResourceName:            address,
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"key"},
+				Config:                  testAccIngestionKeyResourceConfig_scope(name, cluster, `env = ""`),
+			},
+			{
+				Config: testAccIngestionKeyResourceConfig_scope(name, cluster, ""),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{plancheck.ExpectResourceAction(address, plancheck.ResourceActionReplace)},
+				},
+				ConfigStateChecks: []statecheck.StateCheck{
+					statecheck.ExpectKnownValue(address, tfjsonpath.New("cluster"), knownvalue.StringExact(cluster)),
+					statecheck.ExpectKnownValue(address, tfjsonpath.New("env"), knownvalue.Null()),
+				},
+			},
+		},
+	})
+}
+
+func testAccIngestionKeyResourceConfig_scope(name, cluster, env string) string {
+	return fmt.Sprintf(`
+resource "groundcover_ingestionkey" "test" {
+  name    = %[1]q
+  type    = "sensor"
+  cluster = %[2]q
+  %[3]s
+}
+`, name, cluster, env)
 }
 
 type ingestionKeyMockClient struct {
