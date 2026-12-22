@@ -56,6 +56,20 @@ resource "groundcover_ingestionkey" "example" {
   tags = ["terraform", "example", "sensor"]
 }
 
+# Example sensor key limited to one customer cluster. A sensor that uses it for another cluster or env is refused.
+# Changing cluster or env replaces the key, and the new key has a new value, so redeploy the sensors that use it.
+# To switch them over without a gap, add a second key with the new scope, roll it out to the sensors, check that
+# they report, and only then remove the old key.
+resource "groundcover_ingestionkey" "scoped" {
+  name          = "terraform-provider-scoped-ingestion-key"
+  type          = "sensor"
+  remote_config = true # Required for cluster and env
+
+  # Omit env to allow every env. env = "" limits the key to clusters installed without an env.
+  cluster = "customer-cluster-1"
+  env     = "prod"
+}
+
 # Example Ingestion Key with minimal configuration
 resource "groundcover_ingestionkey" "minimal" {
   name = "terraform-provider-minimal-key"
@@ -95,6 +109,8 @@ output "ingestionkey_minimal_key" {
 
 ### Optional
 
+- `cluster` (String) Limits the key's remote configuration to this cluster, as the sensor reports its name. A client that uses the key for another cluster is refused. Omit to allow every cluster. Requires remote configuration. Changing it replaces the key, so the key gets a new value.
+- `env` (String) Limits the key's remote configuration to this env, as the sensor reports its name. An empty string limits it to clusters installed without an env. Omit to allow every env. Requires remote configuration. Changing it replaces the key, so the key gets a new value.
 - `remote_config` (Boolean) Indicates if the ingestion key is configured for remote configuration.
 - `tags` (List of String) Tags associated with the ingestion key.
 
