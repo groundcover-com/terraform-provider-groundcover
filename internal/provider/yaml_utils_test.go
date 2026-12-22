@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 	"testing"
+	"time"
 
 	"gopkg.in/yaml.v3"
 )
@@ -1763,5 +1764,65 @@ ottlRules:
 				t.Errorf("YamlSemanticallyEqual() is not symmetric: got %v, want %v\na:\n%s\nb:\n%s", got, tc.expected, tc.a, tc.b)
 			}
 		})
+	}
+}
+
+func TestNormalizeCompoundSubSecondDurations(t *testing.T) {
+	for _, prefix := range []string{"1h", "2m", "1h30m"} {
+		for _, unit := range []string{"ms", "us", "µs", "μs", "ns"} {
+			duration := prefix + "500" + unit
+			t.Run(duration, func(t *testing.T) {
+				if got := normalizeTimeString(duration); got != duration {
+					t.Errorf("normalizeTimeString(%q) = %q, want %q", duration, got, duration)
+				}
+				yaml := "for: " + duration
+				if got := NormalizeTimeStringsInYaml(yaml); got != yaml {
+					t.Errorf("NormalizeTimeStringsInYaml(%q) = %q, want %q", yaml, got, yaml)
+				}
+			})
+		}
+	}
+}
+
+func TestNormalizeTimeString_SubSecond(t *testing.T) {
+	inputs := []string{
+		"100ms", "90ms", "500ms", "0ms", "250us", "250\u00b5s", "250\u03bcs", "10ns", "1.5ms", "100.5us",
+	}
+	for _, in := range inputs {
+		t.Run(in, func(t *testing.T) {
+			if got := normalizeTimeString(in); got != in {
+				t.Errorf("normalizeTimeString(%q) = %q, want unchanged", in, got)
+			}
+			if got := NormalizeTimeStringsInYaml("for: " + in); got != "for: "+in {
+				t.Errorf("NormalizeTimeStringsInYaml(%q) = %q, want unchanged", "for: "+in, got)
+			}
+		})
+	}
+
+	mixed := map[string]string{
+		"1s500ms":       "1s500ms",
+		"1m0s500ms":     "1m500ms",
+		"1h500ms":       "1h500ms",
+		"2m500ms":       "2m500ms",
+		"1h30m500ms":    "1h30m500ms",
+		"1h30m10s500ms": "1h30m10s500ms",
+	}
+	for in, want := range mixed {
+		if got := normalizeTimeString(in); got != want {
+			t.Errorf("normalizeTimeString(%q) = %q, want %q", in, got, want)
+		}
+	}
+
+	durations := map[time.Duration]string{
+		100 * time.Millisecond:  "100ms",
+		500 * time.Millisecond:  "500ms",
+		250 * time.Microsecond:  "250\u00b5s",
+		10 * time.Nanosecond:    "10ns",
+		1500 * time.Millisecond: "1.5s",
+	}
+	for d, want := range durations {
+		if got := monitorV2DurationToString(d); got != want {
+			t.Errorf("monitorV2DurationToString(%v) = %q, want %q", d, got, want)
+		}
 	}
 }
