@@ -1,7 +1,8 @@
 ## 1.26.0
 
-* `groundcover_ingestionkey`: new optional `cluster` and `env` attributes limit a key's remote configuration to one cluster and env. A sensor that uses the key for another cluster or env is refused. `env = ""` limits the key to clusters installed without an env, while omitting `env` allows every env. Changing either replaces the key. Both require remote configuration.
+* `groundcover_ingestionkey`: new optional `cluster` and `env` attributes limit a key's remote configuration to one cluster and env. A sensor that uses the key for another cluster or env is refused. `env = ""` limits the key to clusters installed without an env, while omitting `env` allows every env. Both require remote configuration. Changing either replaces the key, and the new key has a new value, so the sensors that use it must be redeployed with it. To switch them over without a gap, also rename the key and set `create_before_destroy`.
   * Requires a groundcover backend with scoped ingestion keys. An older backend creates the key without its scope; the provider then deletes it and fails the apply.
+  * Replacing a key under the same name needs a backend whose key delete waits for Kong to drop the key. On an older in-cloud backend, the re-create right after the delete fails with a 500 or 409.
 * Updated `github.com/groundcover-com/groundcover-sdk-go` to `v1.689.0` for the ingestion key's `cluster` and `env` fields
 
 ## 1.25.2

@@ -100,7 +100,7 @@ func (r *ingestionKeyResource) Schema(_ context.Context, _ resource.SchemaReques
 			"cluster": schema.StringAttribute{
 				Description: "Limits the key's remote configuration to this cluster, as the sensor reports its name. " +
 					"A client that uses the key for another cluster is refused. Omit to allow every cluster. " +
-					"Requires remote configuration. Changing it replaces the key.",
+					"Requires remote configuration. Changing it replaces the key, so the key gets a new value.",
 				Optional: true,
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.RequiresReplace(),
@@ -113,7 +113,7 @@ func (r *ingestionKeyResource) Schema(_ context.Context, _ resource.SchemaReques
 			"env": schema.StringAttribute{
 				Description: "Limits the key's remote configuration to this env, as the sensor reports its name. " +
 					"An empty string limits it to clusters installed without an env. Omit to allow every env. " +
-					"Requires remote configuration. Changing it replaces the key.",
+					"Requires remote configuration. Changing it replaces the key, so the key gets a new value.",
 				Optional: true,
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.RequiresReplace(),

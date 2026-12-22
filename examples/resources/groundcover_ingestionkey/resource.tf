@@ -42,6 +42,8 @@ resource "groundcover_ingestionkey" "example" {
 }
 
 # Example sensor key limited to one customer cluster. A sensor that uses it for another cluster or env is refused.
+# Changing cluster or env replaces the key, and the new key has a new value, so redeploy the sensors that use it.
+# To switch them over without a gap, also rename the key and add lifecycle { create_before_destroy = true }.
 resource "groundcover_ingestionkey" "scoped" {
   name          = "terraform-provider-scoped-ingestion-key"
   type          = "sensor"
