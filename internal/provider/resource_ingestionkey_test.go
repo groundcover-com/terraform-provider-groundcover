@@ -256,6 +256,9 @@ resource "groundcover_ingestionkey" "test" {
 // import and refresh, and moving between them must replace the key.
 func TestAccIngestionKeyResource_scope(t *testing.T) {
 	name := acctest.RandomWithPrefix("test-ingestionkey-scope")
+	// The in-cloud backend refuses a key named like one it deleted a moment ago, so only a plan checks that dropping
+	// env replaces the key, and the applied replacement gets a new name.
+	replacementName := acctest.RandomWithPrefix("test-ingestionkey-scope")
 	cluster := acctest.RandomWithPrefix("tf-acc-cluster")
 	address := "groundcover_ingestionkey.test"
 
@@ -280,10 +283,15 @@ func TestAccIngestionKeyResource_scope(t *testing.T) {
 				Config:                  testAccIngestionKeyResourceConfig_scope(name, cluster, `env = ""`),
 			},
 			{
-				Config: testAccIngestionKeyResourceConfig_scope(name, cluster, ""),
+				Config:             testAccIngestionKeyResourceConfig_scope(name, cluster, ""),
+				PlanOnly:           true,
+				ExpectNonEmptyPlan: true,
 				ConfigPlanChecks: resource.ConfigPlanChecks{
-					PreApply: []plancheck.PlanCheck{plancheck.ExpectResourceAction(address, plancheck.ResourceActionReplace)},
+					PostApplyPreRefresh: []plancheck.PlanCheck{plancheck.ExpectResourceAction(address, plancheck.ResourceActionReplace)},
 				},
+			},
+			{
+				Config: testAccIngestionKeyResourceConfig_scope(replacementName, cluster, ""),
 				ConfigStateChecks: []statecheck.StateCheck{
 					statecheck.ExpectKnownValue(address, tfjsonpath.New("cluster"), knownvalue.StringExact(cluster)),
 					statecheck.ExpectKnownValue(address, tfjsonpath.New("env"), knownvalue.Null()),
