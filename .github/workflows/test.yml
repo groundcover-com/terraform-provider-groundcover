@@ -127,7 +127,7 @@ jobs:
     - name: Check if secrets are available
       id: check-secrets
       run: |
-        if [ -n "${{ secrets.GROUNDCOVER_API_KEY }}" ] && [ -n "${{ secrets.GROUNDCOVER_BACKEND_ID }}" ]; then
+        if [ -n "${{ secrets.GROUNDCOVER_API_KEY }}" ]; then
           echo "secrets-available=true" >> $GITHUB_OUTPUT
         else
           echo "secrets-available=false" >> $GITHUB_OUTPUT
@@ -160,8 +160,9 @@ jobs:
       env:
         TF_ACC: 1
         GROUNDCOVER_API_KEY: ${{ secrets.GROUNDCOVER_API_KEY }}
-        GROUNDCOVER_API_URL: ${{ secrets.GROUNDCOVER_API_URL }}
-        GROUNDCOVER_BACKEND_ID: ${{ secrets.GROUNDCOVER_BACKEND_ID }}
+        # The dev tenant moved to dev-ohio on 2026-12-21; the old api.main host answers 502.
+        GROUNDCOVER_API_URL: https://dev-ohio-api.main.groundcover.com
+        GROUNDCOVER_BACKEND_ID: backend-dev
         GROUNDCOVER_INCLOUD_BACKEND_ID: ${{ secrets.GROUNDCOVER_INCLOUD_BACKEND_ID }}
       run: |
         echo "✅ Running acceptance test group '${{ matrix.name }}' with available secrets..."
