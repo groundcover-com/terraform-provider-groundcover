@@ -1,3 +1,7 @@
+## 1.25.3
+
+* `groundcover_monitor_v2` and `groundcover_monitor_v2_json`: `query.data_type` now accepts `issues`.
+
 ## 1.25.2
 
 * Added `data_scope.advanced.rum` to `groundcover_policy` to filter or disable Real User Monitoring (RUM) data independently of other signals.

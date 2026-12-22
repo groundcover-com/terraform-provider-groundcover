@@ -171,7 +171,7 @@ func (r *monitorV2Resource) Metadata(_ context.Context, req resource.MetadataReq
 
 func (r *monitorV2Resource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		MarkdownDescription: "Manages a groundcover Monitor with a typed Terraform schema. This resource avoids the raw YAML blob used by `groundcover_monitor` and supports GCQL, MetricsQL, and raw SQL query definitions.",
+		MarkdownDescription: "Manages a groundcover Monitor with a typed Terraform schema. This resource avoids the raw YAML blob used by `groundcover_monitor` and supports GCQL and MetricsQL query definitions.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				MarkdownDescription: "Monitor identifier (UUID).",
@@ -257,7 +257,7 @@ func (r *monitorV2Resource) Schema(_ context.Context, _ resource.SchemaRequest, 
 		},
 		Blocks: map[string]schema.Block{
 			"query": schema.SingleNestedBlock{
-				MarkdownDescription: "Required. Single query evaluated by the monitor. Use `type = \"gcql\"`, `type = \"metricsql\"`, or `type = \"raw_sql\"`.",
+				MarkdownDescription: "Required. Single query evaluated by the monitor. Use `type = \"gcql\"` or `type = \"metricsql\"`.",
 				Attributes: map[string]schema.Attribute{
 					"name": schema.StringAttribute{
 						MarkdownDescription: fmt.Sprintf("Query name. Defaults to `%s`.", monitorV2DefaultQueryName),
@@ -265,7 +265,8 @@ func (r *monitorV2Resource) Schema(_ context.Context, _ resource.SchemaRequest, 
 						Computed:            true,
 					},
 					"type": schema.StringAttribute{
-						MarkdownDescription: "Query language/type. Supported values: `gcql`, `metricsql`, `raw_sql`.",
+						// raw_sql stays accepted for existing configurations but is deliberately undocumented.
+						MarkdownDescription: "Query language/type. Supported values: `gcql`, `metricsql`.",
 						Required:            true,
 						Validators: []validator.String{
 							stringvalidator.OneOf(monitorV2QueryTypeGCQL, monitorV2QueryTypeMetricsQL, monitorV2QueryTypeRawSQL),
@@ -276,10 +277,10 @@ func (r *monitorV2Resource) Schema(_ context.Context, _ resource.SchemaRequest, 
 						Required:            true,
 					},
 					"data_type": schema.StringAttribute{
-						MarkdownDescription: "GCQL data type. Required when `type = \"gcql\"`. Supported values: `logs`, `traces`, `events`, `apm`, `ingestion`, `aws_cur`, `dbm_measurements_statement`.",
+						MarkdownDescription: "GCQL data type. Required when `type = \"gcql\"`. Supported values: `logs`, `traces`, `events`, `apm`, `issues`, `ingestion`, `aws_cur`, `dbm_measurements_statement`.",
 						Optional:            true,
 						Validators: []validator.String{
-							stringvalidator.OneOf("logs", "traces", "events", "apm", "ingestion", "aws_cur", "dbm_measurements_statement"),
+							stringvalidator.OneOf("logs", "traces", "events", "apm", "issues", "ingestion", "aws_cur", "dbm_measurements_statement"),
 						},
 					},
 					"datasource_type": schema.StringAttribute{
@@ -291,11 +292,11 @@ func (r *monitorV2Resource) Schema(_ context.Context, _ resource.SchemaRequest, 
 						},
 					},
 					"datasource_id": schema.StringAttribute{
-						MarkdownDescription: "Optional datasource identifier for raw queries.",
+						MarkdownDescription: "Optional datasource identifier. Not supported for GCQL or MetricsQL queries.",
 						Optional:            true,
 					},
 					"query_type": schema.StringAttribute{
-						MarkdownDescription: "Query execution type for MetricsQL or raw SQL. Defaults to `instant`.",
+						MarkdownDescription: "Query execution type for MetricsQL. Defaults to `instant`.",
 						Optional:            true,
 						Computed:            true,
 						Validators: []validator.String{

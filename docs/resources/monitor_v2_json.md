@@ -77,7 +77,7 @@ resource "groundcover_monitor_v2_json" "gcql_logs" {
 - `labels` (Map of String) Labels to attach to the monitor and resulting alerts.
 - `no_data_state` (String) What the monitor does when its query runs successfully but returns no data. One of `OK` (treat it as healthy), `NoData` (mark the monitor as `No Data` without firing an alert; the default), or `Alerting` (fire an alert as if the threshold was crossed).
 - `notification_settings` (Block, Optional) Notification behavior for this monitor. (see [below for nested schema](#nestedblock--notification_settings))
-- `query` (Block, Optional) Required. Single query evaluated by the monitor. Use `type = "gcql"`, `type = "metricsql"`, or `type = "raw_sql"`. (see [below for nested schema](#nestedblock--query))
+- `query` (Block, Optional) Required. Single query evaluated by the monitor. Use `type = "gcql"` or `type = "metricsql"`. (see [below for nested schema](#nestedblock--query))
 - `reducer` (Block List) Reducers that aggregate or transform query results before threshold evaluation. (see [below for nested schema](#nestedblock--reducer))
 - `routing` (List of String) Routing destinations for the monitor.
 - `team` (String) Team associated with the monitor.
@@ -129,17 +129,17 @@ Optional:
 Required:
 
 - `expression` (String) Query expression.
-- `type` (String) Query language/type. Supported values: `gcql`, `metricsql`, `raw_sql`.
+- `type` (String) Query language/type. Supported values: `gcql`, `metricsql`.
 
 Optional:
 
-- `data_type` (String) GCQL data type. Required when `type = "gcql"`. Supported values: `logs`, `traces`, `events`, `apm`, `ingestion`, `aws_cur`, `dbm_measurements_statement`.
-- `datasource_id` (String) Optional datasource identifier for raw queries.
+- `data_type` (String) GCQL data type. Required when `type = "gcql"`. Supported values: `logs`, `traces`, `events`, `apm`, `issues`, `ingestion`, `aws_cur`, `dbm_measurements_statement`.
+- `datasource_id` (String) Optional datasource identifier. Not supported for GCQL or MetricsQL queries.
 - `datasource_type` (String) Metrics datasource type for MetricsQL. Defaults to `prometheus` when `type = "metricsql"`.
 - `evaluation_delay` (String) Evaluation delay as a non-negative duration, whole seconds only, for example `15m` or `900s`. Delays query evaluation to account for late-arriving data. The backend enforces the upper bound, and requires exactly `48h` for `data_type = "aws_cur"`.
 - `instant_rollup` (String) GCQL rollup window used to add the monitor evaluation time bucket, for example `5m` or `5 minutes`.
 - `name` (String) Query name. Defaults to `threshold_input_query`.
-- `query_type` (String) Query execution type for MetricsQL or raw SQL. Defaults to `instant`.
+- `query_type` (String) Query execution type for MetricsQL. Defaults to `instant`.
 - `relative_timerange` (Block, Optional) Relative time range for this query, reducer, or threshold. (see [below for nested schema](#nestedblock--query--relative_timerange))
 - `rollup` (Block, Optional) MetricsQL rollup. Required for MetricsQL queries. (see [below for nested schema](#nestedblock--query--rollup))
 

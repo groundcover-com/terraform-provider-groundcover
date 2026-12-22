@@ -209,37 +209,3 @@ resource "groundcover_monitor_v2" "metricsql" {
   execution_error_state = "Error"
   no_data_state         = "NoData"
 }
-
-resource "groundcover_monitor_v2" "raw_sql" {
-  title            = "Raw SQL Constant Query"
-  severity         = "warning"
-  measurement_type = "event"
-  is_paused        = true
-
-  display {
-    header      = "Raw SQL Constant Query"
-    description = "Evaluates a raw SQL query through the ClickHouse datasource."
-  }
-
-  query {
-    type       = "raw_sql"
-    query_type = "instant"
-    expression = "SELECT 0 AS count_all_result"
-  }
-
-  threshold {
-    name       = "threshold_1"
-    input_name = "threshold_input_query"
-    operator   = "gt"
-    values     = [0]
-  }
-
-  evaluation_interval {
-    interval    = "1m"
-    pending_for = "1m"
-  }
-
-  # Fire an alert when the query fails or returns no data.
-  execution_error_state = "Alerting"
-  no_data_state         = "Alerting"
-}
