@@ -15,6 +15,9 @@ import (
 	"github.com/groundcover-com/groundcover-sdk-go/pkg/models"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
+	fwresource "github.com/hashicorp/terraform-plugin-framework/resource"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-testing/helper/acctest"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
@@ -287,6 +290,25 @@ func TestMonitorV2EvaluationDelayBounds(t *testing.T) {
 				t.Fatalf("expected nil result for invalid %q, got %d", tc.input, *got)
 			}
 		})
+	}
+}
+
+// raw_sql must keep working for existing configurations without being advertised.
+func TestMonitorV2RawSQLAcceptedButUndocumented(t *testing.T) {
+	ctx := context.Background()
+	var resp fwresource.SchemaResponse
+	NewMonitorV2Resource().Schema(ctx, fwresource.SchemaRequest{}, &resp)
+
+	queryType := resp.Schema.Blocks["query"].(schema.SingleNestedBlock).Attributes["type"].(schema.StringAttribute)
+	if strings.Contains(queryType.MarkdownDescription, monitorV2QueryTypeRawSQL) {
+		t.Errorf("query.type description mentions %q: %s", monitorV2QueryTypeRawSQL, queryType.MarkdownDescription)
+	}
+	for _, v := range queryType.Validators {
+		var result validator.StringResponse
+		v.ValidateString(ctx, validator.StringRequest{ConfigValue: types.StringValue(monitorV2QueryTypeRawSQL)}, &result)
+		if result.Diagnostics.HasError() {
+			t.Errorf("query.type rejects %q: %v", monitorV2QueryTypeRawSQL, result.Diagnostics)
+		}
 	}
 }
 
@@ -1533,6 +1555,9 @@ func TestAccMonitorV2Resource_allSupportedQueryTypes(t *testing.T) {
 					resource.TestCheckResourceAttrSet("groundcover_monitor_v2.apm", "id"),
 					resource.TestCheckResourceAttr("groundcover_monitor_v2.apm", "query.type", monitorV2QueryTypeGCQL),
 					resource.TestCheckResourceAttr("groundcover_monitor_v2.apm", "query.data_type", "apm"),
+					resource.TestCheckResourceAttrSet("groundcover_monitor_v2.issues", "id"),
+					resource.TestCheckResourceAttr("groundcover_monitor_v2.issues", "query.type", monitorV2QueryTypeGCQL),
+					resource.TestCheckResourceAttr("groundcover_monitor_v2.issues", "query.data_type", "issues"),
 					resource.TestCheckResourceAttrSet("groundcover_monitor_v2.metricsql", "id"),
 					resource.TestCheckResourceAttr("groundcover_monitor_v2.metricsql", "query.type", monitorV2QueryTypeMetricsQL),
 					resource.TestCheckResourceAttrSet("groundcover_monitor_v2.raw_sql", "id"),
@@ -1834,6 +1859,12 @@ func testAccMonitorV2AllSupportedQueryTypesConfig(suffix string) string {
 			resourceName:  "apm",
 			dataType:      "apm",
 			query:         "* | stats count() count_all_result",
+			instantRollup: true,
+		},
+		{
+			resourceName:  "issues",
+			dataType:      "issues",
+			query:         `* | stats by (monitor_name) count() issues_count`,
 			instantRollup: true,
 		},
 	}

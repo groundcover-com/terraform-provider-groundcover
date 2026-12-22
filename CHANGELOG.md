@@ -1,5 +1,6 @@
 ## 1.25.3
 
+* `groundcover_monitor_v2` and `groundcover_monitor_v2_json`: `query.data_type` now accepts `issues`.
 * Fixed sub-second durations such as `100ms` being rewritten to invalid values like `1h40ms` in monitor YAML and `groundcover_monitor_v2` duration fields, causing perpetual diffs or API errors.
 
 ## 1.25.2
