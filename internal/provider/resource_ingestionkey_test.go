@@ -413,6 +413,36 @@ func TestIngestionKeyScopeKeepsAnEmptyEnvApartFromAnOmittedOne(t *testing.T) {
 	}
 }
 
+func TestIngestionKeyRefreshPicksUpAScopeChangedOutsideTerraform(t *testing.T) {
+	ctx := context.Background()
+	s := ingestionKeySchema(t)
+
+	type scope struct{ cluster, env types.String }
+	for name, tc := range map[string]struct{ before, after scope }{
+		"re-scoped":  {scope{types.StringValue("a"), types.StringValue("prod")}, scope{types.StringValue("b"), types.StringValue("")}},
+		"unscoped":   {scope{types.StringValue("a"), types.StringValue("prod")}, scope{types.StringNull(), types.StringNull()}},
+		"now scoped": {scope{types.StringNull(), types.StringNull()}, scope{types.StringValue("a"), types.StringValue("prod")}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			client := &ingestionKeyMockClient{listed: []*models.IngestionKeyResult{{Name: "key", Type: "sensor", Key: "key",
+				RemoteConfig: true, Cluster: tc.after.cluster.ValueString(), Env: tc.after.env.ValueStringPointer()}}}
+			r := &ingestionKeyResource{client: client}
+
+			state := tfsdk.State{Schema: s, Raw: ingestionKeyRaw(t, s, ingestionKeyModel(tc.before.cluster, tc.before.env))}
+			readResp := fwresource.ReadResponse{State: state}
+			r.Read(ctx, fwresource.ReadRequest{State: state}, &readResp)
+			var read ingestionKeyResourceModel
+			readResp.Diagnostics.Append(readResp.State.Get(ctx, &read)...)
+			if readResp.Diagnostics.HasError() {
+				t.Fatalf("Read: %v", readResp.Diagnostics)
+			}
+			if !read.Cluster.Equal(tc.after.cluster) || !read.Env.Equal(tc.after.env) {
+				t.Errorf("state after refresh has cluster %v and env %v, want %v and %v", read.Cluster, read.Env, tc.after.cluster, tc.after.env)
+			}
+		})
+	}
+}
+
 func TestIngestionKeyCreatedWithoutItsScopeIsDeleted(t *testing.T) {
 	ctx := context.Background()
 	s := ingestionKeySchema(t)
