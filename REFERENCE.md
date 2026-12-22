@@ -180,11 +180,11 @@ resource "groundcover_monitor" "my_monitor" {
 
 ### `groundcover_monitor_v2`
 
-Manages a groundcover Monitor resource with a typed schema instead of raw YAML. Supports GCQL, MetricsQL, and raw SQL query definitions.
+Manages a groundcover Monitor resource with a typed schema instead of raw YAML. Supports GCQL and MetricsQL query definitions.
 
 #### Example Usage
 
-The full example file includes GCQL examples for logs, traces, events, and APM, plus MetricsQL and raw SQL examples.
+The full example file includes GCQL examples for logs, traces, events, and APM, plus MetricsQL examples.
 
 ```hcl
 resource "groundcover_monitor_v2" "gcql_logs" {
@@ -230,7 +230,7 @@ resource "groundcover_monitor_v2" "gcql_logs" {
 *   `title` (String, Required): Monitor title.
 *   `severity` (String, Required): Monitor severity.
 *   `measurement_type` (String, Required): `state` or `event`.
-*   `query` (Block, Required): Typed query definition. Supports `type = "gcql"`, `type = "metricsql"`, and `type = "raw_sql"`. GCQL supports `data_type` values `logs`, `traces`, `events`, `apm`, `ingestion`, `aws_cur`, and `dbm_measurements_statement`.
+*   `query` (Block, Required): Typed query definition. Supports `type = "gcql"` and `type = "metricsql"`. GCQL supports `data_type` values `logs`, `traces`, `events`, `apm`, `issues`, `ingestion`, `aws_cur`, and `dbm_measurements_statement`.
 *   `threshold` (Block, Required): Exactly one threshold definition. Supports optional `custom_resolve_threshold`.
 *   `notification_settings` (Block, Optional): Notification behavior, including `connected_app_params` for per-app Slack channels and `hide_preview_graph` to leave the preview graph out of Slack notifications. It defaults to `false`, so a value turned on in the UI shows as a plan diff.
 *   `display`, `evaluation_interval`, `reducer`, `labels`, `annotations`, and `routing` are optional monitor settings.

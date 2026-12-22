@@ -5,6 +5,10 @@
   * Replacing a key under the same name needs a backend whose key delete waits for Kong to drop the key. On an older in-cloud backend, the re-create right after the delete fails with a 500 or 409.
 * Updated `github.com/groundcover-com/groundcover-sdk-go` to `v1.689.0` for the ingestion key's `cluster` and `env` fields
 
+## 1.25.3
+
+* `groundcover_monitor_v2` and `groundcover_monitor_v2_json`: `query.data_type` now accepts `issues`.
+
 ## 1.25.2
 
 * Added `data_scope.advanced.rum` to `groundcover_policy` to filter or disable Real User Monitoring (RUM) data independently of other signals.
