@@ -189,11 +189,11 @@ func (r *policyResource) Schema(ctx context.Context, req resource.SchemaRequest,
 				Required:            true,
 			},
 			"role": schema.MapAttribute{
-				MarkdownDescription: "Role definitions associated with the policy. The map **key** is the access level granted to the policy and must be one of `read`, `write`, or `admin`. The map **value** is unused on the backend — pass any non-empty string (e.g. the role key itself). Example: `role = { admin = \"admin\" }`.",
+				MarkdownDescription: "The map key sets the policy's baseline role (`no_access`, `read`, `write`, or `admin`). The backend ignores the value. Use `role = { no_access = \"no_access\" }` to grant only the features specified in `feature_permissions`. Data scope is configured separately.",
 				ElementType:         types.StringType,
 				Required:            true,
 				Validators: []validator.Map{
-					mapvalidator.KeysAre(stringvalidator.OneOf("read", "write", "admin")),
+					mapvalidator.KeysAre(stringvalidator.OneOf("no_access", "read", "write", "admin")),
 				},
 			},
 			"feature_permissions": schema.MapAttribute{

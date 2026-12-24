@@ -29,7 +29,7 @@ resource "groundcover_policy" "no_data_policy" {
 
   # Define policy roles (adjust keys/values as needed for your groundcover setup)
   role = {
-    read = "read" # key is "read"/"write"/"admin" - value is ignored
+    read = "read"
   }
 
   # No data access: Use simple data scope with disabled = true

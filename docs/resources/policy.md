@@ -39,20 +39,18 @@ resource "groundcover_policy" "my_policy" {
   description = "This policy is managed by Terraform."
 
   # Optional: Specify SSO claim role for mapping
-  claim_role = "sso-admin-role"
+  claim_role = "sso-metrics-viewer"
 
-  # Define policy roles (adjust keys/values as needed for your groundcover setup)
+  # Grant only Metrics View within the data scope below.
   role = {
-    admin = "admin" # key is "read"/"write"/"admin" - value is ignored
+    no_access = "no_access"
   }
 
   # Uncomment to allow revealing sensitive log attributes within this scope.
   # sensitive_access = true
 
-  # Override role defaults for individual features.
   feature_permissions = {
-    monitors = "view"
-    api_keys = "no_access"
+    metrics = "view"
   }
 
   # Optional: Define data scope restrictions
@@ -122,7 +120,7 @@ output "policy_revision_number" {
 ### Required
 
 - `name` (String) The name of the policy.
-- `role` (Map of String) Role definitions associated with the policy. The map **key** is the access level granted to the policy and must be one of `read`, `write`, or `admin`. The map **value** is unused on the backend — pass any non-empty string (e.g. the role key itself). Example: `role = { admin = "admin" }`.
+- `role` (Map of String) The map key sets the policy's baseline role (`no_access`, `read`, `write`, or `admin`). The backend ignores the value. Use `role = { no_access = "no_access" }` to grant only the features specified in `feature_permissions`. Data scope is configured separately.
 
 ### Optional
 
