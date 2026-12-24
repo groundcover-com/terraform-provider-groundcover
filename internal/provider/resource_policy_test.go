@@ -5,6 +5,7 @@ package provider
 import (
 	"context"
 	"fmt"
+	"maps"
 	"os"
 	"regexp"
 	"testing"
@@ -160,6 +161,26 @@ func TestAccPolicyResource_featurePermissionsUpgrade(t *testing.T) {
 				},
 			},
 			{ProtoV6ProviderFactories: testAccProtoV6ProviderFactories, Config: cleared, PlanOnly: true},
+			{
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+				Config: fmt.Sprintf(`resource "groundcover_policy" "test" {
+  name = %q
+  description = "updated"
+  role = { no_access = "no_access" }
+  feature_permissions = { metrics = "view" }
+}`, name),
+				Check: func(_ *terraform.State) error {
+					policy, err := client.GetPolicy(t.Context(), id)
+					if err != nil {
+						return err
+					}
+					if !maps.Equal(policy.Role, models.RoleMap{"no_access": "no_access"}) ||
+						!maps.Equal(policy.FeaturePermissions, models.Permissions{"metrics": "view"}) {
+						return fmt.Errorf("expected a metrics-only policy, got role %v and permissions %v", policy.Role, policy.FeaturePermissions)
+					}
+					return nil
+				},
+			},
 		},
 	})
 }

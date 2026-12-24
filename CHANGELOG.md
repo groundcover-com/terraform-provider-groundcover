@@ -1,3 +1,7 @@
+## 1.27.0
+
+* `groundcover_policy` now accepts the `no_access` role. It grants no features by default. Use `feature_permissions` to grant individual features.
+
 ## 1.26.0
 
 * `groundcover_ingestionkey`: new optional `cluster` and `env` attributes limit a key's remote configuration to one cluster and env. A sensor that uses the key for another cluster or env is refused. `env = ""` limits the key to clusters installed without an env, while omitting `env` allows every env. Both require remote configuration. Changing either replaces the key, and the new key has a new value, so the sensors that use it must be redeployed with it. To switch them over without a gap, add a second key with the new scope, roll it out to the sensors, check that they report, and only then remove the old key.

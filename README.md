@@ -7,7 +7,7 @@ Terraform provider for managing groundcover resources.
 Basic usage examples can be found in the `examples/` directory:
 
 *   **Policy Resource:** [`examples/resources/groundcover_policy/resource.tf`](./examples/resources/groundcover_policy/resource.tf)
-    *   Demonstrates how to define a `groundcover_policy` resource, including roles, data scope, sensitive log attribute access, and feature permission overrides.
+    *   Shows how to use the `no_access` role and `feature_permissions` to grant Metrics View for one cluster.
     *   The [advanced policy example](./examples/resources/groundcover_policy/resource_advanced.tf) shows how to disable Real User Monitoring (RUM) data access separately from other signals.
 *   **ServiceAccount Resource:** [`examples/resources/groundcover_serviceaccount/resource.tf`](./examples/resources/groundcover_serviceaccount/resource.tf)
     *   Shows how to create and manage service accounts with associated policies.
@@ -151,7 +151,7 @@ To use this provider locally before it is published to the Terraform Registry, f
           description = "Policy managed via local Terraform provider build"
           claim_role  = "tf-test-claim"
           role = {
-            admin  = "admin" # key is "read"/"write"/"admin" - value is ignored
+            admin = "admin"
           }
 
           # Example data_scope (adjust based on actual API needs)
