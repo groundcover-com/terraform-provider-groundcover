@@ -29,7 +29,7 @@ resource "groundcover_policy" "advanced_policy" {
 
   # Define policy roles (adjust keys/values as needed for your groundcover setup)
   role = {
-    read = "read" # key is "read"/"write"/"admin" - value is ignored
+    read = "read"
   }
 
   # Advanced data scope: Define different filtering rules for each data type

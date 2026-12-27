@@ -43,7 +43,7 @@ resource "groundcover_policy" "my_policy" {
 
   # Define policy roles (adjust keys/values as needed for your groundcover setup)
   role = {
-    admin = "admin" # key is "read"/"write"/"admin" - value is ignored
+    admin = "admin"
   }
 
   # Uncomment to allow revealing sensitive log attributes within this scope.
@@ -87,6 +87,22 @@ resource "groundcover_policy" "my_policy" {
   }
 }
 
+# Let SSO users view metrics in the groundcover UI.
+# Without a data_scope filter, this policy covers all clusters.
+resource "groundcover_policy" "metrics_viewer" {
+  name       = "Metrics Viewer"
+  claim_role = "sso-metrics-viewer"
+
+  role = {
+    no_access = "no_access"
+  }
+
+  feature_permissions = {
+    groundcover_app = "view" # Required to open the UI. Omit for API-only metrics queries.
+    metrics         = "view"
+  }
+}
+
 # Define a policy with unrestricted data access.
 # An empty data_scope block means no data restrictions — the policy grants access to
 # all data (all clusters, namespaces, etc.), exactly like omitting data_scope entirely.
@@ -122,7 +138,7 @@ output "policy_revision_number" {
 ### Required
 
 - `name` (String) The name of the policy.
-- `role` (Map of String) Role definitions associated with the policy. The map **key** is the access level granted to the policy and must be one of `read`, `write`, or `admin`. The map **value** is unused on the backend — pass any non-empty string (e.g. the role key itself). Example: `role = { admin = "admin" }`.
+- `role` (Map of String) The map key sets the policy's baseline role (`no_access`, `read`, `write`, or `admin`). The backend ignores the value. Use `role = { no_access = "no_access" }` to grant only the features specified in `feature_permissions`. Users need `groundcover_app = "view"` to open the groundcover UI. Data scope is configured separately.
 
 ### Optional
 

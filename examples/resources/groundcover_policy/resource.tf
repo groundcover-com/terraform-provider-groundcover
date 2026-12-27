@@ -28,7 +28,7 @@ resource "groundcover_policy" "my_policy" {
 
   # Define policy roles (adjust keys/values as needed for your groundcover setup)
   role = {
-    admin = "admin" # key is "read"/"write"/"admin" - value is ignored
+    admin = "admin"
   }
 
   # Uncomment to allow revealing sensitive log attributes within this scope.
@@ -72,6 +72,22 @@ resource "groundcover_policy" "my_policy" {
   }
 }
 
+# Let SSO users view metrics in the groundcover UI.
+# Without a data_scope filter, this policy covers all clusters.
+resource "groundcover_policy" "metrics_viewer" {
+  name       = "Metrics Viewer"
+  claim_role = "sso-metrics-viewer"
+
+  role = {
+    no_access = "no_access"
+  }
+
+  feature_permissions = {
+    groundcover_app = "view" # Required to open the UI. Omit for API-only metrics queries.
+    metrics         = "view"
+  }
+}
+
 # Define a policy with unrestricted data access.
 # An empty data_scope block means no data restrictions — the policy grants access to
 # all data (all clusters, namespaces, etc.), exactly like omitting data_scope entirely.
@@ -98,4 +114,4 @@ output "policy_uuid" {
 output "policy_revision_number" {
   description = "The revision number of the created policy."
   value       = groundcover_policy.my_policy.revision_number
-} 
+}
