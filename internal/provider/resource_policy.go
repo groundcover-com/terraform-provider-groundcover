@@ -189,7 +189,7 @@ func (r *policyResource) Schema(ctx context.Context, req resource.SchemaRequest,
 				Required:            true,
 			},
 			"role": schema.MapAttribute{
-				MarkdownDescription: "The map key sets the policy's baseline role (`no_access`, `read`, `write`, or `admin`). The backend ignores the value. Use `role = { no_access = \"no_access\" }` to grant only the features specified in `feature_permissions`. Data scope is configured separately.",
+				MarkdownDescription: "The map key sets the policy's baseline role (`no_access`, `read`, `write`, or `admin`). The backend ignores the value. Use `role = { no_access = \"no_access\" }` to grant only the features specified in `feature_permissions`. Users need `groundcover_app = \"view\"` to open the groundcover UI. Data scope is configured separately.",
 				ElementType:         types.StringType,
 				Required:            true,
 				Validators: []validator.Map{

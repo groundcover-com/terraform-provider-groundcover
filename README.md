@@ -7,7 +7,7 @@ Terraform provider for managing groundcover resources.
 Basic usage examples can be found in the `examples/` directory:
 
 *   **Policy Resource:** [`examples/resources/groundcover_policy/resource.tf`](./examples/resources/groundcover_policy/resource.tf)
-    *   Shows how to use the `no_access` role and `feature_permissions` to grant Metrics View for one cluster.
+    *   Shows how to scope an admin policy to one cluster and how to use `no_access` to grant SSO users just the app and metrics permissions.
     *   The [advanced policy example](./examples/resources/groundcover_policy/resource_advanced.tf) shows how to disable Real User Monitoring (RUM) data access separately from other signals.
 *   **ServiceAccount Resource:** [`examples/resources/groundcover_serviceaccount/resource.tf`](./examples/resources/groundcover_serviceaccount/resource.tf)
     *   Shows how to create and manage service accounts with associated policies.

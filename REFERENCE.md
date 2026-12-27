@@ -40,7 +40,7 @@ resource "groundcover_policy" "my_policy" {
 #### Arguments
 
 *   `name` (String, Required): The name of the policy.
-*   `role` (Map of String, Required): The key sets the baseline role (`no_access`, `read`, `write`, or `admin`). The backend ignores the value. With `no_access`, only explicit `feature_permissions` grant feature access. Data scope is configured separately.
+*   `role` (Map of String, Required): The key sets the baseline role (`no_access`, `read`, `write`, or `admin`). The backend ignores the value. With `no_access`, only explicit `feature_permissions` grant feature access. Users need `groundcover_app = "view"` to open the groundcover UI. Data scope is configured separately.
 *   `description` (String, Optional): A description for the policy.
 *   `claim_role` (String, Optional): SSO Role claim name used for mapping.
 *   `sensitive_access` (Boolean, Optional): Grants access to reveal sensitive log attributes within this policy’s data scope. Omit to preserve the current grant on update. New policies default to false.
