@@ -82,6 +82,32 @@ resource "groundcover_policy" "advanced_policy" {
         ]
       }
 
+      cloud_cost = {
+        operator   = "and"
+        disabled   = true
+        conditions = []
+      }
+
+      dbm = {
+        operator = "and"
+        conditions = [{
+          key     = "namespace"
+          origin  = "root"
+          type    = "string"
+          filters = [{ op = "match", value = "payments" }]
+        }]
+      }
+
+      monitors = {
+        operator = "and"
+        conditions = [{
+          key     = "environment"
+          origin  = "root"
+          type    = "string"
+          filters = [{ op = "match", value = "prod" }]
+        }]
+      }
+
       # Disable Real User Monitoring (RUM) data access.
       rum = {
         operator   = "and"
@@ -89,18 +115,18 @@ resource "groundcover_policy" "advanced_policy" {
         conditions = []
       }
 
-      # Traces: Restrict to specific service
+      # Traces: Restrict to the payments namespace
       traces = {
         operator = "and"
         conditions = [
           {
-            key    = "service"
+            key    = "namespace"
             origin = "root"
             type   = "string"
             filters = [
               {
                 op    = "match"
-                value = "payment-service"
+                value = "payments"
               }
             ]
           }

@@ -46,7 +46,7 @@ resource "groundcover_policy" "my_policy" {
 *   `sensitive_access` (Boolean, Optional): Grants access to reveal sensitive log attributes within this policy’s data scope. Omit to preserve the current grant on update. New policies default to false.
 *   `feature_permissions` (Map of String, Optional): Per-feature overrides (`no_access`, `view`, or `edit`, depending on the feature). Omit to preserve existing overrides or set `{}` to clear them.
 *   `data_scope` (Block, Optional): Defines the data scope restrictions for the policy. At most one of `simple` or `advanced` may be specified. Omitting `data_scope`, or providing an empty block, means no data restrictions (access to all data).
-    *   `simple` (Block, Optional): Applies a single set of filtering rules to all data types. A group block with the following nested arguments:
+    *   `simple` (Block, Optional): Applies a single set of filtering rules to all data types. Any simple scope condition hides all Cloud Cost data. A group block with the following nested arguments:
         *   `operator` (String, Required): Logical operator (`and` or `or`).
         *   `disabled` (Boolean, Optional): When `true`, denies access to all data covered by this simple scope (i.e. all data types). Under `advanced`, the same flag applies only to the data type of the block it appears in.
         *   `conditions` (List of Blocks, Required): List of conditions for the data scope.
@@ -57,9 +57,12 @@ resource "groundcover_policy" "my_policy" {
                 *   `op` (String, Required): The filter operation (e.g., `match`).
                 *   `value` (String, Required): The value to filter on.
     *   `advanced` (Block, Optional): Per-data-type filtering rules for fine-grained access control. Each nested block is optional and uses the same group structure as `simple` (`operator`, `disabled`, `conditions`):
+        *   `cloud_cost` (Block, Optional): Omit to allow all Cloud Cost data. To deny access, set `disabled = true`, `conditions = []` and `operator = "and"`. Cloud Cost does not support filters.
+        *   `dbm` (Block, Optional): Filter Database Monitoring (DBM) data by `cluster`, `environment` or `namespace`.
         *   `events` (Block, Optional): Data scope rules for events.
         *   `logs` (Block, Optional): Data scope rules for logs.
         *   `metrics` (Block, Optional): Data scope rules for metrics.
+        *   `monitors` (Block, Optional): Filter monitors and monitor issues by `cluster`, `environment` or `namespace`.
         *   `rum` (Block, Optional): Real User Monitoring (RUM) data is unrestricted when omitted. Set `disabled = true` with `conditions = []` and `operator = "and"` to deny access.
         *   `traces` (Block, Optional): Data scope rules for traces.
         *   `workloads` (Block, Optional): Data scope rules for workloads.

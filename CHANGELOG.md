@@ -1,3 +1,7 @@
+## 1.28.0
+
+* `groundcover_policy` now supports `monitors`, `dbm` and `cloud_cost` under `data_scope.advanced`. Cloud Cost access is all or nothing.
+
 ## 1.27.1
 
 * Fixed `groundcover_monitor_v2` and `groundcover_monitor_v2_json` failing `terraform validate` with `Value Conversion Error` when a dynamic `reducer` or `threshold` block has a `for_each` that is not known yet, such as one that comes from a variable. The monitor is now checked during plan, when the blocks are known

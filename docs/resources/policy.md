@@ -163,19 +163,88 @@ output "policy_revision_number" {
 Optional:
 
 - `advanced` (Attributes) Advanced data scope configuration. Allows per-data-type filtering rules for fine-grained access control. (see [below for nested schema](#nestedatt--data_scope--advanced))
-- `simple` (Attributes) Simple data scope configuration. Applies a single set of filtering rules to all data types. (see [below for nested schema](#nestedatt--data_scope--simple))
+- `simple` (Attributes) Applies a single set of filtering rules to all data types. Any simple scope condition hides all Cloud Cost data. (see [below for nested schema](#nestedatt--data_scope--simple))
 
 <a id="nestedatt--data_scope--advanced"></a>
 ### Nested Schema for `data_scope.advanced`
 
 Optional:
 
+- `cloud_cost` (Attributes) Cloud Cost access is all or nothing. Use `conditions = []` and set `disabled = true` to deny access. Omit this group to allow all Cloud Cost data. (see [below for nested schema](#nestedatt--data_scope--advanced--cloud_cost))
+- `dbm` (Attributes) Database Monitoring (DBM) data. Filter by `cluster`, `environment`, or `namespace`, or set `disabled = true` to deny access. (see [below for nested schema](#nestedatt--data_scope--advanced--dbm))
 - `events` (Attributes) Data scope rules for events. (see [below for nested schema](#nestedatt--data_scope--advanced--events))
 - `logs` (Attributes) Data scope rules for logs. (see [below for nested schema](#nestedatt--data_scope--advanced--logs))
 - `metrics` (Attributes) Data scope rules for metrics. (see [below for nested schema](#nestedatt--data_scope--advanced--metrics))
+- `monitors` (Attributes) Monitor and monitor issue data. Filter by `cluster`, `environment`, or `namespace`, or set `disabled = true` to deny access. (see [below for nested schema](#nestedatt--data_scope--advanced--monitors))
 - `rum` (Attributes) Data scope rules for Real User Monitoring (RUM). Set disabled to true to deny RUM data access. Omitting this scope leaves RUM data unrestricted. (see [below for nested schema](#nestedatt--data_scope--advanced--rum))
 - `traces` (Attributes) Data scope rules for traces. (see [below for nested schema](#nestedatt--data_scope--advanced--traces))
 - `workloads` (Attributes) Data scope rules for workloads. (see [below for nested schema](#nestedatt--data_scope--advanced--workloads))
+
+<a id="nestedatt--data_scope--advanced--cloud_cost"></a>
+### Nested Schema for `data_scope.advanced.cloud_cost`
+
+Required:
+
+- `conditions` (Attributes List) List of conditions for the data scope. (see [below for nested schema](#nestedatt--data_scope--advanced--cloud_cost--conditions))
+- `operator` (String) Logical operator (e.g., 'and', 'or').
+
+Optional:
+
+- `disabled` (Boolean) Whether this data type is disabled (no data access). When true, users have no access to this data type.
+
+<a id="nestedatt--data_scope--advanced--cloud_cost--conditions"></a>
+### Nested Schema for `data_scope.advanced.cloud_cost.conditions`
+
+Required:
+
+- `filters` (Attributes List) List of filter criteria for the condition. (see [below for nested schema](#nestedatt--data_scope--advanced--cloud_cost--conditions--filters))
+- `key` (String) The key for the condition (e.g., 'environment').
+- `origin` (String) The origin of the key.
+- `type` (String) The type of the key.
+
+<a id="nestedatt--data_scope--advanced--cloud_cost--conditions--filters"></a>
+### Nested Schema for `data_scope.advanced.cloud_cost.conditions.filters`
+
+Required:
+
+- `op` (String) The filter operation (e.g., 'match').
+- `value` (String) The value to filter on.
+
+
+
+
+<a id="nestedatt--data_scope--advanced--dbm"></a>
+### Nested Schema for `data_scope.advanced.dbm`
+
+Required:
+
+- `conditions` (Attributes List) List of conditions for the data scope. (see [below for nested schema](#nestedatt--data_scope--advanced--dbm--conditions))
+- `operator` (String) Logical operator (e.g., 'and', 'or').
+
+Optional:
+
+- `disabled` (Boolean) Whether this data type is disabled (no data access). When true, users have no access to this data type.
+
+<a id="nestedatt--data_scope--advanced--dbm--conditions"></a>
+### Nested Schema for `data_scope.advanced.dbm.conditions`
+
+Required:
+
+- `filters` (Attributes List) List of filter criteria for the condition. (see [below for nested schema](#nestedatt--data_scope--advanced--dbm--conditions--filters))
+- `key` (String) The key for the condition (e.g., 'environment').
+- `origin` (String) The origin of the key.
+- `type` (String) The type of the key.
+
+<a id="nestedatt--data_scope--advanced--dbm--conditions--filters"></a>
+### Nested Schema for `data_scope.advanced.dbm.conditions.filters`
+
+Required:
+
+- `op` (String) The filter operation (e.g., 'match').
+- `value` (String) The value to filter on.
+
+
+
 
 <a id="nestedatt--data_scope--advanced--events"></a>
 ### Nested Schema for `data_scope.advanced.events`
@@ -267,6 +336,39 @@ Required:
 
 <a id="nestedatt--data_scope--advanced--metrics--conditions--filters"></a>
 ### Nested Schema for `data_scope.advanced.metrics.conditions.filters`
+
+Required:
+
+- `op` (String) The filter operation (e.g., 'match').
+- `value` (String) The value to filter on.
+
+
+
+
+<a id="nestedatt--data_scope--advanced--monitors"></a>
+### Nested Schema for `data_scope.advanced.monitors`
+
+Required:
+
+- `conditions` (Attributes List) List of conditions for the data scope. (see [below for nested schema](#nestedatt--data_scope--advanced--monitors--conditions))
+- `operator` (String) Logical operator (e.g., 'and', 'or').
+
+Optional:
+
+- `disabled` (Boolean) Whether this data type is disabled (no data access). When true, users have no access to this data type.
+
+<a id="nestedatt--data_scope--advanced--monitors--conditions"></a>
+### Nested Schema for `data_scope.advanced.monitors.conditions`
+
+Required:
+
+- `filters` (Attributes List) List of filter criteria for the condition. (see [below for nested schema](#nestedatt--data_scope--advanced--monitors--conditions--filters))
+- `key` (String) The key for the condition (e.g., 'environment').
+- `origin` (String) The origin of the key.
+- `type` (String) The type of the key.
+
+<a id="nestedatt--data_scope--advanced--monitors--conditions--filters"></a>
+### Nested Schema for `data_scope.advanced.monitors.conditions.filters`
 
 Required:
 
