@@ -138,6 +138,9 @@ func (r *monitorV2JsonResource) Configure(_ context.Context, req resource.Config
 }
 
 func (r *monitorV2JsonResource) ValidateConfig(ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse) {
+	if monitorV2HasUnknownBlocks(ctx, req.Config, &resp.Diagnostics) || resp.Diagnostics.HasError() {
+		return
+	}
 	var config monitorV2JsonResourceModel
 	resp.Diagnostics.Append(req.Config.Get(ctx, &config)...)
 	if resp.Diagnostics.HasError() {
