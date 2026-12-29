@@ -1,6 +1,7 @@
 ## 1.28.0
 
 * `groundcover_policy` now supports `monitors`, `dbm` and `cloud_cost` under `data_scope.advanced`. Cloud Cost access is all or nothing.
+* The provider now rejects API redirects that change the scheme, host, or port. If your API redirects HTTP to HTTPS, set `api_url` or `GROUNDCOVER_API_URL` to the HTTPS URL directly.
 
 ## 1.27.1
 

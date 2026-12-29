@@ -58,11 +58,11 @@ resource "groundcover_policy" "my_policy" {
                 *   `value` (String, Required): The value to filter on.
     *   `advanced` (Block, Optional): Per-data-type filtering rules for fine-grained access control. Each nested block is optional and uses the same group structure as `simple` (`operator`, `disabled`, `conditions`):
         *   `cloud_cost` (Block, Optional): Omit to allow all Cloud Cost data. To deny access, set `disabled = true`, `conditions = []` and `operator = "and"`. Cloud Cost does not support filters.
-        *   `dbm` (Block, Optional): Filter Database Monitoring (DBM) data by `cluster`, `environment` or `namespace`.
+        *   `dbm` (Block, Optional): Filter Database Monitoring (DBM) data by `cluster`, `environment`, or `namespace`. Set `disabled = true` to deny access. The `metrics` scope no longer limits DBM data. Omitting `dbm` leaves DBM data unrestricted.
         *   `events` (Block, Optional): Data scope rules for events.
         *   `logs` (Block, Optional): Data scope rules for logs.
         *   `metrics` (Block, Optional): Data scope rules for metrics.
-        *   `monitors` (Block, Optional): Filter monitors and monitor issues by `cluster`, `environment` or `namespace`.
+        *   `monitors` (Block, Optional): Filter monitor issues, instances, and labels by `cluster`, `environment`, or `namespace`. Omit this group to leave that data unrestricted or set `disabled = true` to hide it. Users with Monitors access can still read monitor definitions and queries. To deny access to the Monitors feature, set `monitors = "no_access"` in `feature_permissions`.
         *   `rum` (Block, Optional): Real User Monitoring (RUM) data is unrestricted when omitted. Set `disabled = true` with `conditions = []` and `operator = "and"` to deny access.
         *   `traces` (Block, Optional): Data scope rules for traces.
         *   `workloads` (Block, Optional): Data scope rules for workloads.

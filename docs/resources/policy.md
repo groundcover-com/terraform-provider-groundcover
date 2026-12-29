@@ -171,11 +171,11 @@ Optional:
 Optional:
 
 - `cloud_cost` (Attributes) Cloud Cost access is all or nothing. Use `conditions = []` and set `disabled = true` to deny access. Omit this group to allow all Cloud Cost data. (see [below for nested schema](#nestedatt--data_scope--advanced--cloud_cost))
-- `dbm` (Attributes) Database Monitoring (DBM) data. Filter by `cluster`, `environment`, or `namespace`, or set `disabled = true` to deny access. (see [below for nested schema](#nestedatt--data_scope--advanced--dbm))
+- `dbm` (Attributes) Filter Database Monitoring (DBM) data by `cluster`, `environment`, or `namespace`. Set `disabled = true` to deny access. The `metrics` scope no longer limits DBM data. Omitting `dbm` leaves DBM data unrestricted. (see [below for nested schema](#nestedatt--data_scope--advanced--dbm))
 - `events` (Attributes) Data scope rules for events. (see [below for nested schema](#nestedatt--data_scope--advanced--events))
 - `logs` (Attributes) Data scope rules for logs. (see [below for nested schema](#nestedatt--data_scope--advanced--logs))
 - `metrics` (Attributes) Data scope rules for metrics. (see [below for nested schema](#nestedatt--data_scope--advanced--metrics))
-- `monitors` (Attributes) Monitor and monitor issue data. Filter by `cluster`, `environment`, or `namespace`, or set `disabled = true` to deny access. (see [below for nested schema](#nestedatt--data_scope--advanced--monitors))
+- `monitors` (Attributes) Filter monitor issues, instances, and labels by `cluster`, `environment`, or `namespace`. Omit this group to leave that data unrestricted or set `disabled = true` to hide it. Users with Monitors access can still read monitor definitions and queries. To deny access to the Monitors feature, set `monitors = "no_access"` in `feature_permissions`. (see [below for nested schema](#nestedatt--data_scope--advanced--monitors))
 - `rum` (Attributes) Data scope rules for Real User Monitoring (RUM). Set disabled to true to deny RUM data access. Omitting this scope leaves RUM data unrestricted. (see [below for nested schema](#nestedatt--data_scope--advanced--rum))
 - `traces` (Attributes) Data scope rules for traces. (see [below for nested schema](#nestedatt--data_scope--advanced--traces))
 - `workloads` (Attributes) Data scope rules for workloads. (see [below for nested schema](#nestedatt--data_scope--advanced--workloads))
