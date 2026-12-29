@@ -21,6 +21,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
+	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 	"gopkg.in/yaml.v3"
@@ -595,12 +596,25 @@ func (r *monitorV2Resource) Configure(_ context.Context, req resource.ConfigureR
 }
 
 func (r *monitorV2Resource) ValidateConfig(ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse) {
+	if monitorV2HasUnknownBlocks(ctx, req.Config, &resp.Diagnostics) || resp.Diagnostics.HasError() {
+		return
+	}
 	var config monitorV2ResourceModel
 	resp.Diagnostics.Append(req.Config.Get(ctx, &config)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
 	validateMonitorV2Config(ctx, &config, &resp.Diagnostics)
+}
+
+// monitorV2HasUnknownBlocks reports whether a dynamic reducer or threshold block has a for_each
+// that is not known yet, which the model's slices cannot hold. Terraform validates again during
+// plan, when the blocks are normally known.
+func monitorV2HasUnknownBlocks(ctx context.Context, config tfsdk.Config, diags *diag.Diagnostics) bool {
+	var reducers, thresholds types.List
+	diags.Append(config.GetAttribute(ctx, path.Root("reducer"), &reducers)...)
+	diags.Append(config.GetAttribute(ctx, path.Root("threshold"), &thresholds)...)
+	return reducers.IsUnknown() || thresholds.IsUnknown()
 }
 
 // validateMonitorV2Config holds the shared monitor_v2 config validation so both the typed

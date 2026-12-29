@@ -18,7 +18,9 @@ import (
 	fwresource "github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
+	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-go/tftypes"
 	"github.com/hashicorp/terraform-plugin-testing/helper/acctest"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
@@ -1186,6 +1188,51 @@ func TestMonitorV2ValidateUnknownRequiredQueryFields(t *testing.T) {
 	validateMonitorV2Config(ctx, &gcql, &diags)
 	if len(diags) != 0 {
 		t.Errorf("unknown data_type should validate, got: %v", diags)
+	}
+}
+
+// TestMonitorV2ValidateUnknownDynamicBlocks covers a dynamic reducer or threshold block whose
+// for_each is not known during validate: the whole block list is unknown, which the model's slices
+// cannot hold. The config has no query block, so known lists still have to be reported.
+func TestMonitorV2ValidateUnknownDynamicBlocks(t *testing.T) {
+	ctx := context.Background()
+
+	for name, res := range map[string]fwresource.ResourceWithValidateConfig{
+		"monitor_v2":      &monitorV2Resource{},
+		"monitor_v2_json": &monitorV2JsonResource{},
+	} {
+		var schemaResp fwresource.SchemaResponse
+		res.Schema(ctx, fwresource.SchemaRequest{}, &schemaResp)
+		objType, ok := schemaResp.Schema.Type().TerraformType(ctx).(tftypes.Object)
+		if !ok {
+			t.Fatalf("%s: schema is not an object", name)
+		}
+
+		validate := func(unknownBlock string) diag.Diagnostics {
+			values := make(map[string]tftypes.Value, len(objType.AttributeTypes))
+			for attr, attrType := range objType.AttributeTypes {
+				values[attr] = tftypes.NewValue(attrType, nil)
+			}
+			if unknownBlock != "" {
+				values[unknownBlock] = tftypes.NewValue(objType.AttributeTypes[unknownBlock], tftypes.UnknownValue)
+			}
+			var resp fwresource.ValidateConfigResponse
+			res.ValidateConfig(ctx, fwresource.ValidateConfigRequest{
+				Config: tfsdk.Config{Schema: schemaResp.Schema, Raw: tftypes.NewValue(objType, values)},
+			}, &resp)
+			return resp.Diagnostics
+		}
+
+		for _, block := range []string{"reducer", "threshold"} {
+			t.Run(name+"/"+block, func(t *testing.T) {
+				if diags := validate(block); len(diags) != 0 {
+					t.Errorf("unknown %s blocks should validate, got: %v", block, diags)
+				}
+			})
+		}
+		t.Run(name+"/known", func(t *testing.T) {
+			requireSoleDiagnostic(t, validate(""), diag.SeverityError, "Missing query block")
+		})
 	}
 }
 
