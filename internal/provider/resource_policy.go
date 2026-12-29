@@ -22,6 +22,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 
 	// Validator imports
+	"github.com/hashicorp/terraform-plugin-framework-validators/listvalidator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/mapvalidator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
@@ -77,9 +78,12 @@ type groupModel struct {
 // advancedDataScopeModel maps the advanced block schema within data_scope.
 // Matches models.AdvancedDataScope
 type advancedDataScopeModel struct {
+	CloudCost types.Object `tfsdk:"cloud_cost"`
+	Dbm       types.Object `tfsdk:"dbm"`
 	Events    types.Object `tfsdk:"events"`
 	Logs      types.Object `tfsdk:"logs"`
 	Metrics   types.Object `tfsdk:"metrics"`
+	Monitors  types.Object `tfsdk:"monitors"`
 	Rum       types.Object `tfsdk:"rum"`
 	Traces    types.Object `tfsdk:"traces"`
 	Workloads types.Object `tfsdk:"workloads"`
@@ -139,7 +143,7 @@ var conditionNestedSchema = schema.NestedAttributeObject{
 }
 
 // Define the group schema used for advanced data scope data types
-func groupSchemaAttributes() map[string]schema.Attribute {
+func groupSchemaAttributes(conditionValidators ...validator.List) map[string]schema.Attribute {
 	return map[string]schema.Attribute{
 		"operator": schema.StringAttribute{
 			MarkdownDescription: "Logical operator (e.g., 'and', 'or').",
@@ -149,6 +153,7 @@ func groupSchemaAttributes() map[string]schema.Attribute {
 			MarkdownDescription: "List of conditions for the data scope.",
 			Required:            true,
 			NestedObject:        conditionNestedSchema,
+			Validators:          conditionValidators,
 		},
 		"disabled": schema.BoolAttribute{
 			MarkdownDescription: "Whether this data type is disabled (no data access). When true, users have no access to this data type.",
@@ -223,7 +228,7 @@ func (r *policyResource) Schema(ctx context.Context, req resource.SchemaRequest,
 				Optional:            true,
 				Attributes: map[string]schema.Attribute{
 					"simple": schema.SingleNestedAttribute{
-						MarkdownDescription: "Simple data scope configuration. Applies a single set of filtering rules to all data types.",
+						MarkdownDescription: "Applies a single set of filtering rules to all data types. Any simple scope condition hides all Cloud Cost data.",
 						Optional:            true,
 						Attributes:          groupSchemaAttributes(),
 					},
@@ -231,6 +236,16 @@ func (r *policyResource) Schema(ctx context.Context, req resource.SchemaRequest,
 						MarkdownDescription: "Advanced data scope configuration. Allows per-data-type filtering rules for fine-grained access control.",
 						Optional:            true,
 						Attributes: map[string]schema.Attribute{
+							"cloud_cost": schema.SingleNestedAttribute{
+								MarkdownDescription: "Cloud Cost access is all or nothing. Use `conditions = []` and set `disabled = true` to deny access. Omit this group to allow all Cloud Cost data.",
+								Optional:            true,
+								Attributes:          groupSchemaAttributes(listvalidator.SizeAtMost(0)),
+							},
+							"dbm": schema.SingleNestedAttribute{
+								MarkdownDescription: "Filter Database Monitoring (DBM) data by `cluster`, `environment`, or `namespace`. Set `disabled = true` to deny access. The `metrics` scope no longer limits DBM data. Omitting `dbm` leaves DBM data unrestricted.",
+								Optional:            true,
+								Attributes:          groupSchemaAttributes(),
+							},
 							"events": schema.SingleNestedAttribute{
 								MarkdownDescription: "Data scope rules for events.",
 								Optional:            true,
@@ -243,6 +258,11 @@ func (r *policyResource) Schema(ctx context.Context, req resource.SchemaRequest,
 							},
 							"metrics": schema.SingleNestedAttribute{
 								MarkdownDescription: "Data scope rules for metrics.",
+								Optional:            true,
+								Attributes:          groupSchemaAttributes(),
+							},
+							"monitors": schema.SingleNestedAttribute{
+								MarkdownDescription: "Filter monitor issues, instances, and labels by `cluster`, `environment`, or `namespace`. Omit this group to leave that data unrestricted or set `disabled = true` to hide it. Users with Monitors access can still read monitor definitions and queries. To deny access to the Monitors feature, set `monitors = \"no_access\"` in `feature_permissions`.",
 								Optional:            true,
 								Attributes:          groupSchemaAttributes(),
 							},
@@ -730,6 +750,12 @@ func mapModelDataScopeToApiDataScope(ctx context.Context, modelDataScope types.O
 		apiAdvancedScope := &models.AdvancedDataScope{}
 
 		// Map each configured data type group.
+		if !advancedPlan.CloudCost.IsNull() && !advancedPlan.CloudCost.IsUnknown() {
+			apiAdvancedScope.CloudCost = mapGroupModelToApiGroup(ctx, advancedPlan.CloudCost, &diags)
+		}
+		if !advancedPlan.Dbm.IsNull() && !advancedPlan.Dbm.IsUnknown() {
+			apiAdvancedScope.Dbm = mapGroupModelToApiGroup(ctx, advancedPlan.Dbm, &diags)
+		}
 		if !advancedPlan.Events.IsNull() && !advancedPlan.Events.IsUnknown() {
 			apiAdvancedScope.Events = mapGroupModelToApiGroup(ctx, advancedPlan.Events, &diags)
 		}
@@ -738,6 +764,9 @@ func mapModelDataScopeToApiDataScope(ctx context.Context, modelDataScope types.O
 		}
 		if !advancedPlan.Metrics.IsNull() && !advancedPlan.Metrics.IsUnknown() {
 			apiAdvancedScope.Metrics = mapGroupModelToApiGroup(ctx, advancedPlan.Metrics, &diags)
+		}
+		if !advancedPlan.Monitors.IsNull() && !advancedPlan.Monitors.IsUnknown() {
+			apiAdvancedScope.Monitors = mapGroupModelToApiGroup(ctx, advancedPlan.Monitors, &diags)
 		}
 		if !advancedPlan.Rum.IsNull() && !advancedPlan.Rum.IsUnknown() {
 			apiAdvancedScope.Rum = mapGroupModelToApiGroup(ctx, advancedPlan.Rum, &diags)
@@ -1076,12 +1105,15 @@ func groupAttrTypes() map[string]attr.Type {
 func advancedDataScopeAttrTypes() map[string]attr.Type {
 	groupType := types.ObjectType{AttrTypes: groupAttrTypes()}
 	return map[string]attr.Type{
-		"events":    groupType,
-		"logs":      groupType,
-		"metrics":   groupType,
-		"rum":       groupType,
-		"traces":    groupType,
-		"workloads": groupType,
+		"cloud_cost": groupType,
+		"dbm":        groupType,
+		"events":     groupType,
+		"logs":       groupType,
+		"metrics":    groupType,
+		"monitors":   groupType,
+		"rum":        groupType,
+		"traces":     groupType,
+		"workloads":  groupType,
 	}
 }
 

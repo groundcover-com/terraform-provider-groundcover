@@ -234,6 +234,27 @@ func TestAccPolicyResource_advanced(t *testing.T) {
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
+			{
+				Config: fmt.Sprintf(`resource "groundcover_policy" "test" {
+  name = %q
+  role = { read = "read" }
+  data_scope = {
+    advanced = {
+      cloud_cost = {
+        operator = "and"
+        conditions = [{
+          key     = "cluster"
+          origin  = "root"
+          type    = "string"
+          filters = [{ op = "match", value = "prod" }]
+        }]
+      }
+    }
+  }
+}`, name),
+				PlanOnly:    true,
+				ExpectError: regexp.MustCompile(`cloud_cost\.conditions list must contain at most\s+0 elements`),
+			},
 			// Create with advanced data scope
 			{
 				Config: testAccPolicyResourceConfigAdvanced(name),
@@ -242,6 +263,9 @@ func TestAccPolicyResource_advanced(t *testing.T) {
 					resource.TestCheckResourceAttr("groundcover_policy.test", "role.read", "read"),
 					resource.TestCheckResourceAttr("groundcover_policy.test", "claim_role", "sso-advanced-role"),
 					resource.TestCheckResourceAttrSet("groundcover_policy.test", "data_scope.advanced.logs.operator"),
+					resource.TestCheckResourceAttr("groundcover_policy.test", "data_scope.advanced.cloud_cost.disabled", "true"),
+					resource.TestCheckResourceAttr("groundcover_policy.test", "data_scope.advanced.dbm.conditions.0.key", "namespace"),
+					resource.TestCheckResourceAttr("groundcover_policy.test", "data_scope.advanced.monitors.conditions.0.key", "environment"),
 					resource.TestCheckResourceAttr("groundcover_policy.test", "data_scope.advanced.rum.disabled", "true"),
 					resource.TestCheckResourceAttrSet("groundcover_policy.test", "data_scope.advanced.traces.operator"),
 				),
@@ -272,6 +296,9 @@ func TestAccPolicyResource_advancedUpdate(t *testing.T) {
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr("groundcover_policy.test", "name", updatedName),
 					resource.TestCheckResourceAttrSet("groundcover_policy.test", "data_scope.advanced.logs.operator"),
+					resource.TestCheckResourceAttr("groundcover_policy.test", "data_scope.advanced.cloud_cost.disabled", "true"),
+					resource.TestCheckResourceAttr("groundcover_policy.test", "data_scope.advanced.dbm.conditions.0.key", "namespace"),
+					resource.TestCheckResourceAttr("groundcover_policy.test", "data_scope.advanced.monitors.conditions.0.key", "environment"),
 					resource.TestCheckResourceAttr("groundcover_policy.test", "data_scope.advanced.rum.disabled", "true"),
 					resource.TestCheckResourceAttrSet("groundcover_policy.test", "data_scope.advanced.traces.operator"),
 				),
@@ -364,6 +391,29 @@ resource "groundcover_policy" "test" {
             ]
           }
         ]
+      }
+      cloud_cost = {
+        operator   = "and"
+        disabled   = true
+        conditions = []
+      }
+      dbm = {
+        operator = "and"
+        conditions = [{
+          key     = "namespace"
+          origin  = "root"
+          type    = "string"
+          filters = [{ op = "match", value = "payments" }]
+        }]
+      }
+      monitors = {
+        operator = "and"
+        conditions = [{
+          key     = "environment"
+          origin  = "root"
+          type    = "string"
+          filters = [{ op = "match", value = "prod" }]
+        }]
       }
       rum = {
         operator   = "and"
@@ -504,26 +554,32 @@ resource "groundcover_policy" "test" {
 `, name)
 }
 
-func TestPolicyAdvancedRumDataScope(t *testing.T) {
+func TestPolicyAdvancedDataScope(t *testing.T) {
 	disabled := types.ObjectValueMust(groupAttrTypes(), map[string]attr.Value{
 		"operator":   types.StringValue("and"),
 		"disabled":   types.BoolValue(true),
 		"conditions": types.ListValueMust(types.ObjectType{AttrTypes: conditionAttrTypes()}, nil),
 	})
+	disabledGroup := &models.Group{Operator: "and", Disabled: true, Conditions: []*models.Condition{}}
 	for _, tc := range []struct {
 		name string
-		rum  types.Object
-		want *models.Group
+		key  string
+		want models.AdvancedDataScope
 	}{
-		{"omitted", types.ObjectNull(groupAttrTypes()), nil},
-		{"disabled", disabled, &models.Group{Operator: "and", Disabled: true, Conditions: []*models.Condition{}}},
+		{"omitted", "", models.AdvancedDataScope{}},
+		{"cloud_cost", "cloud_cost", models.AdvancedDataScope{CloudCost: disabledGroup}},
+		{"dbm", "dbm", models.AdvancedDataScope{Dbm: disabledGroup}},
+		{"monitors", "monitors", models.AdvancedDataScope{Monitors: disabledGroup}},
+		{"rum", "rum", models.AdvancedDataScope{Rum: disabledGroup}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			groups := map[string]attr.Value{}
 			for key := range advancedDataScopeAttrTypes() {
 				groups[key] = types.ObjectNull(groupAttrTypes())
 			}
-			groups["rum"] = tc.rum
+			if tc.key != "" {
+				groups[tc.key] = disabled
+			}
 			scope := types.ObjectValueMust(dataScopeAttrTypes(), map[string]attr.Value{
 				"simple":   types.ObjectNull(groupAttrTypes()),
 				"advanced": types.ObjectValueMust(advancedDataScopeAttrTypes(), groups),
@@ -531,7 +587,7 @@ func TestPolicyAdvancedRumDataScope(t *testing.T) {
 
 			got, diags := mapModelDataScopeToApiDataScope(t.Context(), scope)
 			require.False(t, diags.HasError(), "%v", diags)
-			require.Equal(t, &models.AdvancedDataScope{Rum: tc.want}, got.Advanced)
+			require.Equal(t, &tc.want, got.Advanced)
 		})
 	}
 }
@@ -544,14 +600,12 @@ func TestValidateDataScopeConfiguration(t *testing.T) {
 		"disabled":   types.BoolValue(false),
 		"conditions": types.ListValueMust(types.ObjectType{AttrTypes: conditionAttrTypes()}, []attr.Value{}),
 	})
-	advancedScope := types.ObjectValueMust(advancedDataScopeAttrTypes(), map[string]attr.Value{
-		"events":    types.ObjectNull(groupAttrTypes()),
-		"logs":      simpleGroup,
-		"metrics":   types.ObjectNull(groupAttrTypes()),
-		"rum":       types.ObjectNull(groupAttrTypes()),
-		"traces":    types.ObjectNull(groupAttrTypes()),
-		"workloads": types.ObjectNull(groupAttrTypes()),
-	})
+	groups := map[string]attr.Value{}
+	for key := range advancedDataScopeAttrTypes() {
+		groups[key] = types.ObjectNull(groupAttrTypes())
+	}
+	groups["logs"] = simpleGroup
+	advancedScope := types.ObjectValueMust(advancedDataScopeAttrTypes(), groups)
 
 	dataScopeObj := func(simple, advanced attr.Value) types.Object {
 		return types.ObjectValueMust(dataScopeAttrTypes(), map[string]attr.Value{
