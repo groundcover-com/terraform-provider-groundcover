@@ -1,6 +1,7 @@
-## 1.28.1
+## 1.29.0
 
-* Security updates for Go and dependencies. There are no changes to resources or attributes.
+* `groundcover_secret` now accepts the `llm-provider` type, for the API key of an LLM provider that groundcover's AI features use. Data integrations can't use a secret of this type. If you manage such a key as `api_key`, change its `type` to `llm-provider`; the secret is updated in place and keeps its ID.
+* Security updates for Go and dependencies.
 
 ## 1.28.0
 

@@ -66,6 +66,12 @@ variable "database_password" {
   sensitive   = true
 }
 
+variable "llm_provider_api_key" {
+  type        = string
+  description = "API key of the LLM provider"
+  sensitive   = true
+}
+
 # Example: Create an API key secret
 resource "groundcover_secret" "api_key_example" {
   name    = "my-external-api-key"
@@ -78,6 +84,13 @@ resource "groundcover_secret" "password_example" {
   name    = "database-password"
   type    = "password"
   content = var.database_password
+}
+
+# Example: Create a secret for an LLM provider's API key
+resource "groundcover_secret" "llm_provider_example" {
+  name    = "my-llm-provider-key"
+  type    = "llm-provider"
+  content = var.llm_provider_api_key
 }
 
 # The secret ID can be used in other resources like data integrations
@@ -116,7 +129,7 @@ output "api_key_content_hash" {
 
 - `content` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) The secret content/value. This is write-only and will not be returned by the API.
 - `name` (String) The name of the secret.
-- `type` (String) The type of the secret. Valid values are: `api_key`, `password`, `basic_auth`.
+- `type` (String) The type of the secret. Valid values are: `api_key`, `password`, `basic_auth`, `llm-provider`. Use `llm-provider` for the API key of an LLM provider that groundcover's AI features use. Data integrations can't use a secret of this type.
 
 ### Read-Only
 
