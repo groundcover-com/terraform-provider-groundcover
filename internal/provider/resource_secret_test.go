@@ -8,6 +8,10 @@ import (
 	"os"
 	"testing"
 
+	fwresource "github.com/hashicorp/terraform-plugin-framework/resource"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
+	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-testing/helper/acctest"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
@@ -113,6 +117,31 @@ func TestAccSecretResource_disappears(t *testing.T) {
 			},
 		},
 	})
+}
+
+func TestSecretTypeValues(t *testing.T) {
+	var resp fwresource.SchemaResponse
+	NewSecretResource().Schema(context.Background(), fwresource.SchemaRequest{}, &resp)
+	validators := resp.Schema.Attributes["type"].(schema.StringAttribute).Validators
+
+	for value, wantErr := range map[string]bool{
+		"api_key":      false,
+		"password":     false,
+		"basic_auth":   false,
+		"llm-provider": false,
+		"llm_provider": true,
+		"":             true,
+	} {
+		var diagsHaveError bool
+		for _, v := range validators {
+			var resp validator.StringResponse
+			v.ValidateString(context.Background(), validator.StringRequest{ConfigValue: types.StringValue(value)}, &resp)
+			diagsHaveError = diagsHaveError || resp.Diagnostics.HasError()
+		}
+		if diagsHaveError != wantErr {
+			t.Errorf("type = %q: error %v, want %v", value, diagsHaveError, wantErr)
+		}
+	}
 }
 
 func testAccCheckSecretResourceDisappears(n string) resource.TestCheckFunc {

@@ -68,10 +68,10 @@ Secrets allow you to securely store sensitive values (like API keys, passwords, 
 				Required:            true,
 			},
 			"type": schema.StringAttribute{
-				MarkdownDescription: "The type of the secret. Valid values are: `api_key`, `password`, `basic_auth`.",
+				MarkdownDescription: "The type of the secret. Valid values are: `api_key`, `password`, `basic_auth`, `llm-provider`. Use `llm-provider` for the API key of an LLM provider that groundcover's AI features use. Data integrations can't use a secret of this type.",
 				Required:            true,
 				Validators: []validator.String{
-					stringvalidator.OneOf("api_key", "password", "basic_auth"),
+					stringvalidator.OneOf("api_key", "password", "basic_auth", "llm-provider"),
 				},
 			},
 			"content": schema.StringAttribute{
