@@ -1,8 +1,6 @@
 ## 1.28.1
 
-* Security updates. There are no changes to resources or attributes.
-  * The provider is now built with Go 1.26.12 (was 1.25.9), which includes the latest Go standard library security fixes
-  * Updated `google.golang.org/grpc` to `v1.83.2`, `golang.org/x/net` to `v0.64.0`, `golang.org/x/crypto` to `v0.60.0`, `go.opentelemetry.io/otel` to `v1.47.0` and `go.mongodb.org/mongo-driver` to `v1.17.7`
+* Security updates for Go and dependencies. There are no changes to resources or attributes.
 
 ## 1.28.0
 
