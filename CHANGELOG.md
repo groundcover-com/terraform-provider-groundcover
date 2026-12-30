@@ -1,3 +1,7 @@
+## 1.28.1
+
+* Security updates for Go and dependencies. There are no changes to resources or attributes.
+
 ## 1.28.0
 
 * `groundcover_policy` now supports `monitors`, `dbm` and `cloud_cost` under `data_scope.advanced`. Cloud Cost access is all or nothing.
