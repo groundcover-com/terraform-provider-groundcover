@@ -13,6 +13,14 @@ provider "groundcover" {
   # api_url can be set via the GROUNDCOVER_API_URL environment variable (optional)
 }
 
+# The password that the examples below pass in `credentials`. Set it with
+# TF_VAR_integration_password, for example from the secret store of your CI.
+variable "integration_password" {
+  type      = string
+  sensitive = true
+  ephemeral = true # keeps it out of Terraform's plan and state
+}
+
 # Example: AWS DataIntegration (consolidated)
 # A single integration that carries one sub-config block per AWS capability.
 # `regions`, `roleArn`, `stsRegion` and `scrapeInterval` are integration-wide and are
@@ -282,12 +290,12 @@ EOT
     authentication = {
       basicAuth = {
         username = "prometheus-user"
-        # refer to groundcover_secret to create a secret
-        password = "secretRef::store::d1fc037f11f8ce58"
       }
     }
   })
-  is_paused = false
+  credentials         = { "authentication.basicAuth.password" = var.integration_password }
+  credentials_version = 1
+  is_paused           = false
 }
 
 # Example: Prometheus HTTPs Target Discovery
@@ -314,11 +322,9 @@ resource "groundcover_dataintegration" "prometheus_discovery_example" {
     httpDiscovery = {
       url = "https://cloud.mongodb.com/prometheus/v1.0/groups/example"
 
-      # Please refer to the groundcover_secret doc on how to create a secret
       authentication = { # Authentication for the discovery endpoint
         basicAuth = {
           username = "prom_user_6909b9ab19480f045c1f2eca"
-          password = "secretRef::store::5219731e4bc798eb"
         }
       }
     }
@@ -335,7 +341,6 @@ resource "groundcover_dataintegration" "prometheus_discovery_example" {
     authentication = { # Authentication for scraping discovered targets
       basicAuth = {
         username = "prom_user_6909b9ab19480f045c1f2eca"
-        password = "secretRef::store::15e1b4b9c0ce0a45"
       }
     }
 
@@ -361,7 +366,12 @@ EOT
     }
   })
 
-  is_paused = false
+  credentials = {
+    "authentication.basicAuth.password"               = var.integration_password
+    "httpDiscovery.authentication.basicAuth.password" = var.integration_password
+  }
+  credentials_version = 1
+  is_paused           = false
 }
 
 # Example: MongoDB Atlas
@@ -388,11 +398,9 @@ resource "groundcover_dataintegration" "mongodb_atlas_example" {
     httpDiscovery = {
       url = "https://cloud.mongodb.com/prometheus/v1.0/groups/example/discovery"
 
-      # Please refer to the groundcover_secret doc on how to create a secret
       authentication = { # Authentication for the discovery endpoint
         basicAuth = {
           username = "prom_user_6909b9ab19480f045c1f2eca"
-          password = "secretRef::store::5219731e4bc798eb"
         }
       }
     }
@@ -409,7 +417,6 @@ resource "groundcover_dataintegration" "mongodb_atlas_example" {
     authentication = { # Authentication for scraping discovered targets
       basicAuth = {
         username = "prom_user_6909b9ab19480f045c1f2eca"
-        password = "secretRef::store::15e1b4b9c0ce0a45"
       }
     }
 
@@ -433,7 +440,12 @@ EOT
     }
   })
 
-  is_paused = false
+  credentials = {
+    "authentication.basicAuth.password"               = var.integration_password
+    "httpDiscovery.authentication.basicAuth.password" = var.integration_password
+  }
+  credentials_version = 1
+  is_paused           = false
 }
 
 # Example: RabbitMQ
@@ -475,7 +487,6 @@ resource "groundcover_dataintegration" "rabbitmq_example" {
     authentication = {
       basicAuth = {
         username = "prom_user_6909b9ab19480f045c1f2eca"
-        password = "secretRef::store::15e1b4b9c0ce0a45"
       }
     }
 
@@ -499,7 +510,9 @@ EOT
     }
   })
 
-  is_paused = false
+  credentials         = { "authentication.basicAuth.password" = var.integration_password }
+  credentials_version = 1
+  is_paused           = false
 }
 
 # Example: Redis Cloud
@@ -547,8 +560,7 @@ resource "groundcover_dataintegration" "rediscloud_example" {
 
     authentication = {
       headerAuth = {
-        key   = "bearer_token"
-        value = "secretRef::store::15e1b4b9c0ce0a45"
+        key = "bearer_token"
       }
     }
 
@@ -572,7 +584,9 @@ EOT
     }
   })
 
-  is_paused = false
+  credentials         = { "authentication.headerAuth.value" = var.integration_password }
+  credentials_version = 1
+  is_paused           = false
 }
 
 # Example: ClickHouse database monitoring
@@ -583,8 +597,8 @@ resource "groundcover_dataintegration" "clickhouse_dbm" {
 
   # Runs the integration from this groundcover cluster's integrations agent instead of the
   # backend. Required here because the password below is a secretRef::k8s:: reference, which
-  # only the cluster-level agent can resolve. Drop `cluster` and use a secretRef::store::<id>
-  # password instead to run the integration in the backend.
+  # only the cluster-level agent can resolve. To run the integration in the backend instead,
+  # drop `cluster` and set the password in `credentials`.
   cluster   = "production-cluster"
   is_paused = false
 
@@ -608,8 +622,7 @@ resource "groundcover_dataintegration" "clickhouse_dbm" {
 
         # Refers to an existing Kubernetes secret in the cluster set above, as
         # secretRef::k8s::<namespace>::<secret-name>::<key>. Create that secret in the
-        # cluster yourself. The groundcover_secret resource is not used here - it produces
-        # a secretRef::store::<id> reference instead.
+        # cluster yourself.
         password = "secretRef::k8s::groundcover::groundcover-clickhouse::admin-password"
       }
     }
@@ -703,12 +716,12 @@ EOT
     authentication = {
       basicAuth = {
         username = "clickhouse-user"
-        # refer to groundcover_secret to create a secret
-        password = "secretRef::store::d1fc037f11f8ce58"
       }
     }
   })
-  is_paused = false
+  credentials         = { "authentication.basicAuth.password" = var.integration_password }
+  credentials_version = 1
+  is_paused           = false
 }
 
 # Example: MySQL database monitoring
@@ -749,8 +762,8 @@ resource "groundcover_dataintegration" "postgresql_dbm" {
 
   # Runs the integration from this groundcover cluster's integrations agent instead of the
   # backend. Required here because the password below is a secretRef::k8s:: reference, which
-  # only the cluster-level agent can resolve. Drop `cluster` and use a secretRef::store::<id>
-  # password instead to run the integration in the backend.
+  # only the cluster-level agent can resolve. To run the integration in the backend instead,
+  # drop `cluster` and set the password in `credentials`.
   cluster   = "production-cluster"
   is_paused = false
 
@@ -773,8 +786,7 @@ resource "groundcover_dataintegration" "postgresql_dbm" {
 
         # Refers to an existing Kubernetes secret in the cluster set above, as
         # secretRef::k8s::<namespace>::<secret-name>::<key>. Create that secret in the
-        # cluster yourself. The groundcover_secret resource is not used here - it produces
-        # a secretRef::store::<id> reference instead.
+        # cluster yourself.
         password = "secretRef::k8s::groundcover::groundcover-postgresql::admin-password"
       }
     }
@@ -863,12 +875,12 @@ EOT
     authentication = {
       basicAuth = {
         username = "postgresql-user"
-        # refer to groundcover_secret to create a secret
-        password = "secretRef::store::d1fc037f11f8ce58"
       }
     }
   })
-  is_paused = false
+  credentials         = { "authentication.basicAuth.password" = var.integration_password }
+  credentials_version = 1
+  is_paused           = false
 }
 
 # Example: Confluent Cloud
@@ -876,7 +888,7 @@ EOT
 # itself, so metricsPath, staticTargets and httpDiscovery must not be set - a config that sets
 # any of them is rejected. scheme may be omitted or set to "https"; any other value is rejected.
 # Authentication is required: a Confluent Cloud API key as the username and its secret as
-# the password. Create the secret with groundcover_secret and pass its id.
+# the password.
 resource "groundcover_dataintegration" "confluent_example" {
   type = "confluentscrape"
 
@@ -902,8 +914,6 @@ resource "groundcover_dataintegration" "confluent_example" {
     authentication = {
       basicAuth = {
         username = "CONFLUENT_API_KEY"
-        # refer to groundcover_secret to create a secret
-        password = "secretRef::store::d1fc037f11f8ce58"
       }
     }
 
@@ -911,7 +921,9 @@ resource "groundcover_dataintegration" "confluent_example" {
       extraLabels = { env = "prod" }
     }
   })
-  is_paused = false
+  credentials         = { "authentication.basicAuth.password" = var.integration_password }
+  credentials_version = 1
+  is_paused           = false
 }
 
 # Example: AWS Cost and Usage Report (CUR 2.0)

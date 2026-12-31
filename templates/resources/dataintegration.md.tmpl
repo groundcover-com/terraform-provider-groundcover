@@ -40,17 +40,41 @@ An integration runs in the groundcover backend unless you set `cluster` to the n
 your groundcover clusters, in which case the cluster-level integrations agent runs it instead.
 Run it from a cluster when the target is only reachable from inside your network.
 
-### Secrets in `config`
+### Credentials
 
 `config` is stored in Terraform state verbatim, and the provider does not mark it sensitive,
-so a literal password written into it is persisted in plaintext there. Reference the credential
-instead — a `secretRef` string that is resolved when the integration collects. There are two
-forms:
+so a literal password written into it is persisted in plaintext there. Where to put a password,
+token or key depends on where the integration runs:
 
-| Form | Resolved against | Requires `cluster` |
-|---|---|---|
-| `secretRef::store::<id>` | the groundcover secret store. Create the secret with [`groundcover_secret`](./secret) and pass its `id` straight through — the attribute already carries the `secretRef::store::` prefix, so do not add one | no |
-| `secretRef::k8s::<namespace>::<secret-name>::<key>` | a Kubernetes Secret, read through the Kubernetes API by the agent running the integration. Create that Secret in the cluster yourself | **yes** |
+| The integration runs in | Use |
+|---|---|
+| the groundcover backend (no `cluster`) | `credentials`, with the value itself |
+| a cluster (`cluster` is set) | a `secretRef::k8s::<namespace>::<secret-name>::<key>` string in `config`. It refers to a Kubernetes Secret that you create in that cluster, and the agent that runs the integration reads it |
+
+Each key of `credentials` is the path of a value in `config`, and `config` leaves that value out:
+
+```terraform
+resource "groundcover_dataintegration" "example" {
+  type = "postgresqldbm"
+  config = jsonencode({
+    # ...
+    authentication = { basicAuth = { username = "groundcover" } }
+  })
+  credentials         = { "authentication.basicAuth.password" = var.db_password }
+  credentials_version = 1
+}
+```
+
+- `credentials` is [write-only](https://developer.hashicorp.com/terraform/language/manage-sensitive-data/write-only)
+  and needs Terraform 1.11 or later. Its values are in neither the state nor the plan. Declare the
+  variable with `ephemeral = true` to keep it out of the plan too.
+- Terraform can't see that a write-only value changed. To send a new password, change
+  `credentials_version` as well. Any other change to the resource also sends the current values.
+- You don't need a [`groundcover_secret`](./secret) for these values. groundcover stores each one as a
+  secret that only this integration can use. An older groundcover backend stores it in the
+  integration's configuration instead.
+- Terraform doesn't notice when someone changes the password in the groundcover app. After an
+  import, `config` in the state is what the API returns, until the next apply.
 
 ## Common `config` keys
 

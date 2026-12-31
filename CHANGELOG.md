@@ -1,6 +1,9 @@
 ## 1.29.0
 
 * `groundcover_secret` now accepts the `llm-provider` type, for the API key of an LLM provider that groundcover's AI features use. Data integrations can't use a secret of this type. If you manage such a key as `api_key`, change its `type` to `llm-provider`; the secret is updated in place and keeps its ID.
+* `groundcover_dataintegration`: new optional `credentials` and `credentials_version` attributes. `credentials` takes the passwords, tokens and keys of an integration by their path in `config`, for example `{ "authentication.basicAuth.password" = var.db_password }`. It is write-only, so the values are never stored in Terraform state or plan. Change `credentials_version` to send new values. An integration no longer needs a `groundcover_secret` for its password, and configurations that use one keep working.
+  * Requires Terraform 1.11 or later. Can't be used with `cluster`: use a `secretRef::k8s` reference in `config` there.
+* `groundcover_dataintegration`: a password written directly in `config` no longer fails with `Provider produced inconsistent result after apply` when groundcover stores it as a secret and returns a reference to it. The password is still in Terraform state as plain text, so prefer `credentials`.
 * Security updates for Go and dependencies.
 
 ## 1.28.0

@@ -49,7 +49,7 @@ func (r *secretResource) Schema(ctx context.Context, req resource.SchemaRequest,
 	resp.Schema = schema.Schema{
 		MarkdownDescription: `Manages a groundcover Secret.
 
-Secrets allow you to securely store sensitive values (like API keys, passwords, or credentials) and receive a reference ID that can be used in other resources (such as data integrations) as a placeholder instead of the actual secret value.
+Secrets allow you to securely store sensitive values (like API keys, passwords, or credentials) and receive a reference ID that can be used in other resources (such as synthetic tests) as a placeholder instead of the actual secret value. A ` + "`groundcover_dataintegration`" + ` doesn't need a secret: set the password in its ` + "`credentials`" + `.
 
 **Permissions:** Managing secrets (create, update, delete) requires a service account with the **admin** role. Service accounts with read or write roles cannot manage secrets and will receive a permission error from the API.
 
@@ -57,7 +57,7 @@ Secrets allow you to securely store sensitive values (like API keys, passwords, 
 
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
-				MarkdownDescription: "The unique reference ID for the secret. Use this ID in other resources (e.g., data integrations) as a placeholder for the secret value.",
+				MarkdownDescription: "The unique reference ID for the secret. Use this ID in other resources (e.g., synthetic tests) as a placeholder for the secret value.",
 				Computed:            true,
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.UseStateForUnknown(),

@@ -4,7 +4,7 @@ page_title: "groundcover_secret Resource - groundcover"
 subcategory: ""
 description: |-
   Manages a groundcover Secret.
-  Secrets allow you to securely store sensitive values (like API keys, passwords, or credentials) and receive a reference ID that can be used in other resources (such as data integrations) as a placeholder instead of the actual secret value.
+  Secrets allow you to securely store sensitive values (like API keys, passwords, or credentials) and receive a reference ID that can be used in other resources (such as synthetic tests) as a placeholder instead of the actual secret value. A groundcover_dataintegration doesn't need a secret: set the password in its credentials.
   Permissions: Managing secrets (create, update, delete) requires a service account with the admin role. Service accounts with read or write roles cannot manage secrets and will receive a permission error from the API.
   Note: The secret content is write-only and is NOT persisted in Terraform state. It is only sent to the API during create and update operations and cannot be retrieved afterward.
 ---
@@ -13,7 +13,7 @@ description: |-
 
 Manages a groundcover Secret.
 
-Secrets allow you to securely store sensitive values (like API keys, passwords, or credentials) and receive a reference ID that can be used in other resources (such as data integrations) as a placeholder instead of the actual secret value.
+Secrets allow you to securely store sensitive values (like API keys, passwords, or credentials) and receive a reference ID that can be used in other resources (such as synthetic tests) as a placeholder instead of the actual secret value. A `groundcover_dataintegration` doesn't need a secret: set the password in its `credentials`.
 
 **Permissions:** Managing secrets (create, update, delete) requires a service account with the **admin** role. Service accounts with read or write roles cannot manage secrets and will receive a permission error from the API.
 
@@ -93,15 +93,7 @@ resource "groundcover_secret" "llm_provider_example" {
   content = var.llm_provider_api_key
 }
 
-# The secret ID can be used in other resources like data integrations
-# For example:
-# resource "groundcover_dataintegration" "example" {
-#   type = "prometheus"
-#   config = jsonencode({
-#     endpoint = "https://prometheus.example.com"
-#     password = groundcover_secret.password_example.id  # Use secret reference
-#   })
-# }
+# A groundcover_dataintegration doesn't need a secret: set the password in its `credentials`.
 
 output "api_key_secret_id" {
   description = "The reference ID for the API key secret. Use this in other resources."
@@ -134,7 +126,7 @@ output "api_key_content_hash" {
 ### Read-Only
 
 - `content_hash` (String) FNV1a hash of the secret content (hex encoded). This is computed by the API and can be used to detect if the secret content has changed.
-- `id` (String) The unique reference ID for the secret. Use this ID in other resources (e.g., data integrations) as a placeholder for the secret value.
+- `id` (String) The unique reference ID for the secret. Use this ID in other resources (e.g., synthetic tests) as a placeholder for the secret value.
 
 ## Import
 
