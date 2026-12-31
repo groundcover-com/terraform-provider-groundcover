@@ -69,15 +69,7 @@ resource "groundcover_secret" "llm_provider_example" {
   content = var.llm_provider_api_key
 }
 
-# The secret ID can be used in other resources like data integrations
-# For example:
-# resource "groundcover_dataintegration" "example" {
-#   type = "prometheus"
-#   config = jsonencode({
-#     endpoint = "https://prometheus.example.com"
-#     password = groundcover_secret.password_example.id  # Use secret reference
-#   })
-# }
+# A groundcover_dataintegration doesn't need a secret: set the password in its `credentials`.
 
 output "api_key_secret_id" {
   description = "The reference ID for the API key secret. Use this in other resources."

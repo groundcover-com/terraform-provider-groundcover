@@ -2,25 +2,45 @@ package provider
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
+	"reflect"
+	"slices"
+	"strings"
 
 	"github.com/groundcover-com/groundcover-sdk-go/pkg/models"
+	"github.com/hashicorp/terraform-plugin-framework-validators/mapvalidator"
+	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/booldefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
+	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 )
 
 // Ensure resource implements required interfaces
 var (
-	_ resource.Resource                = &dataIntegrationResource{}
-	_ resource.ResourceWithConfigure   = &dataIntegrationResource{}
-	_ resource.ResourceWithImportState = &dataIntegrationResource{}
+	_ resource.Resource                   = &dataIntegrationResource{}
+	_ resource.ResourceWithConfigure      = &dataIntegrationResource{}
+	_ resource.ResourceWithImportState    = &dataIntegrationResource{}
+	_ resource.ResourceWithValidateConfig = &dataIntegrationResource{}
+)
+
+const (
+	secretRefPrefix = "secretRef::"
+	// linkedSecretRefPrefix starts the reference that the API returns in place of a credential that was sent to it.
+	linkedSecretRefPrefix = secretRefPrefix + "store::linked-"
+
+	// credentialPathsKey is the private state key of the paths in `credentials`. An API that doesn't replace a credential
+	// with a reference returns its value, and Read must not write that to the state.
+	credentialPathsKey = "credential_paths"
 )
 
 func NewDataIntegrationResource() resource.Resource {
@@ -32,13 +52,15 @@ type dataIntegrationResource struct {
 }
 
 type dataIntegrationResourceModel struct {
-	ID        types.String `tfsdk:"id"`
-	Type      types.String `tfsdk:"type"`
-	Cluster   types.String `tfsdk:"cluster"`
-	Config    types.String `tfsdk:"config"`
-	IsPaused  types.Bool   `tfsdk:"is_paused"`
-	UpdatedAt types.String `tfsdk:"updated_at"`
-	UpdatedBy types.String `tfsdk:"updated_by"`
+	ID                 types.String `tfsdk:"id"`
+	Type               types.String `tfsdk:"type"`
+	Cluster            types.String `tfsdk:"cluster"`
+	Config             types.String `tfsdk:"config"`
+	Credentials        types.Map    `tfsdk:"credentials"`
+	CredentialsVersion types.Int64  `tfsdk:"credentials_version"`
+	IsPaused           types.Bool   `tfsdk:"is_paused"`
+	UpdatedAt          types.String `tfsdk:"updated_at"`
+	UpdatedBy          types.String `tfsdk:"updated_by"`
 }
 
 func (r *dataIntegrationResource) Metadata(_ context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
@@ -71,8 +93,20 @@ func (r *dataIntegrationResource) Schema(_ context.Context, _ resource.SchemaReq
 				},
 			},
 			"config": schema.StringAttribute{
-				Description: "The JSON configuration for the data integration, as a string - build it with `jsonencode`. Its structure depends on `type` and is validated by the API on create and update, so an invalid configuration surfaces as an apply error.",
+				Description: "The JSON configuration for the data integration, as a string - build it with `jsonencode`. Its structure depends on `type` and is validated by the API on create and update, so an invalid configuration surfaces as an apply error. It is stored in Terraform state as plain text, so set passwords, tokens and keys in `credentials` instead.",
 				Required:    true,
+			},
+			"credentials": schema.MapAttribute{
+				Description: "The passwords, tokens and keys of the data integration, which the provider adds to `config`. Each key is the path of the value in `config`, for example `authentication.basicAuth.password`, and `config` must not set it too. Write-only: the values are never stored in Terraform state or plan, so also change `credentials_version` when a value changes. Requires Terraform 1.11 or later. Can't be used with `cluster`.",
+				ElementType: types.StringType,
+				Optional:    true,
+				Sensitive:   true,
+				WriteOnly:   true,
+				Validators:  []validator.Map{mapvalidator.ConflictsWith(path.MatchRoot("cluster"))},
+			},
+			"credentials_version": schema.Int64Attribute{
+				Description: "Change this number to send new values of `credentials`. Terraform can't see that a write-only value changed.",
+				Optional:    true,
 			},
 			"is_paused": schema.BoolAttribute{
 				Description: "Whether the data integration is paused. Default: `false`.",
@@ -109,6 +143,44 @@ func (r *dataIntegrationResource) Configure(_ context.Context, req resource.Conf
 	r.client = client
 }
 
+// ValidateConfig reports a credential that has no place in config while planning.
+func (r *dataIntegrationResource) ValidateConfig(ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse) {
+	var config dataIntegrationResourceModel
+	resp.Diagnostics.Append(req.Config.Get(ctx, &config)...)
+	if resp.Diagnostics.HasError() || config.Config.IsUnknown() {
+		return
+	}
+
+	credentials := map[string]string{}
+	for credentialPath := range config.Credentials.Elements() {
+		credentials[credentialPath] = ""
+	}
+	if _, err := addCredentials(config.Config.ValueString(), credentials); err != nil {
+		resp.Diagnostics.AddAttributeError(path.Root("credentials"), "Invalid credentials", err.Error())
+	}
+}
+
+// configToSend returns the planned config with the credentials in it, and what to remember under credentialPathsKey.
+// config is the request's: a write-only value is not in the plan.
+func (m dataIntegrationResourceModel) configToSend(ctx context.Context, config tfsdk.Config) (string, []byte, diag.Diagnostics) {
+	var credentials map[string]string
+	diags := config.GetAttribute(ctx, path.Root("credentials"), &credentials)
+	if diags.HasError() || len(credentials) == 0 {
+		return m.Config.ValueString(), nil, diags
+	}
+
+	toSend, err := addCredentials(m.Config.ValueString(), credentials)
+	if err != nil {
+		diags.AddAttributeError(path.Root("credentials"), "Invalid credentials", err.Error())
+		return "", nil, diags
+	}
+	paths, err := json.Marshal(slices.Sorted(maps.Keys(credentials)))
+	if err != nil {
+		diags.AddError("Error Saving Credential Paths", err.Error())
+	}
+	return toSend, paths, diags
+}
+
 // Create creates the resource and sets the initial Terraform state.
 func (r *dataIntegrationResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
 	// Read Terraform plan data into the model
@@ -121,9 +193,15 @@ func (r *dataIntegrationResource) Create(ctx context.Context, req resource.Creat
 
 	tflog.Debug(ctx, "Creating DataIntegration", map[string]any{"type": plan.Type.ValueString()})
 
+	config, credentialPaths, diags := plan.configToSend(ctx, req.Config)
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
 	// Create request model
 	createReq := &models.CreateDataIntegrationConfigRequest{
-		Config:   plan.Config.ValueString(),
+		Config:   config,
 		IsPaused: plan.IsPaused.ValueBool(),
 	}
 
@@ -147,7 +225,8 @@ func (r *dataIntegrationResource) Create(ctx context.Context, req resource.Creat
 	plan.ID = types.StringValue(createdConfig.ID)
 	// Handle nullable fields using StringPointerValue
 	plan.Cluster = types.StringPointerValue(createdConfig.Cluster)
-	plan.Config = types.StringValue(createdConfig.Config)
+	// plan.Config stays as it was written. The API can return a reference in place of a credential, and Terraform fails
+	// when an apply changes a planned value.
 	plan.UpdatedAt = types.StringValue(createdConfig.UpdateTimestamp.String())
 	plan.UpdatedBy = types.StringValue(createdConfig.UpdatedBy)
 	plan.IsPaused = types.BoolValue(createdConfig.IsPaused)
@@ -155,6 +234,7 @@ func (r *dataIntegrationResource) Create(ctx context.Context, req resource.Creat
 	tflog.Debug(ctx, fmt.Sprintf("DataIntegration created with ID: %s", createdConfig.ID))
 
 	// Set state to fully populated model
+	resp.Diagnostics.Append(resp.Private.SetKey(ctx, credentialPathsKey, credentialPaths)...)
 	diags = resp.State.Set(ctx, plan)
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
@@ -196,12 +276,23 @@ func (r *dataIntegrationResource) Read(ctx context.Context, req resource.ReadReq
 		return
 	}
 
+	var credentialPaths []string
+	if stored, diags := req.Private.GetKey(ctx, credentialPathsKey); stored != nil {
+		if err := json.Unmarshal(stored, &credentialPaths); err != nil {
+			diags.AddError("Error Reading Credential Paths", err.Error())
+		}
+		resp.Diagnostics.Append(diags...)
+		if resp.Diagnostics.HasError() {
+			return
+		}
+	}
+
 	// Update state
 	state.ID = types.StringValue(configEntry.ID)
 	state.Type = types.StringValue(configEntry.Type)
 	// Handle nullable fields using StringPointerValue
 	state.Cluster = types.StringPointerValue(configEntry.Cluster)
-	state.Config = types.StringValue(configEntry.Config)
+	state.Config = types.StringValue(hideCredentials(configEntry.Config, state.Config.ValueString(), credentialPaths))
 	state.IsPaused = types.BoolValue(configEntry.IsPaused)
 	state.UpdatedAt = types.StringValue(configEntry.UpdateTimestamp.String())
 	state.UpdatedBy = types.StringValue(configEntry.UpdatedBy)
@@ -227,9 +318,15 @@ func (r *dataIntegrationResource) Update(ctx context.Context, req resource.Updat
 
 	tflog.Debug(ctx, "Updating DataIntegration", map[string]any{"id": plan.ID.ValueString(), "type": plan.Type.ValueString()})
 
+	config, credentialPaths, diags := plan.configToSend(ctx, req.Config)
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
 	// Create update request model
 	updateReq := &models.CreateDataIntegrationConfigRequest{
-		Config:   plan.Config.ValueString(),
+		Config:   config,
 		IsPaused: plan.IsPaused.ValueBool(),
 	}
 
@@ -252,12 +349,13 @@ func (r *dataIntegrationResource) Update(ctx context.Context, req resource.Updat
 	// Update state
 	// Handle nullable fields using StringPointerValue
 	plan.Cluster = types.StringPointerValue(updatedConfig.Cluster)
-	plan.Config = types.StringValue(updatedConfig.Config)
+	// plan.Config stays as it was written, as in Create.
 	plan.IsPaused = types.BoolValue(updatedConfig.IsPaused)
 	plan.UpdatedAt = types.StringValue(updatedConfig.UpdateTimestamp.String())
 	plan.UpdatedBy = types.StringValue(updatedConfig.UpdatedBy)
 
 	// Set refreshed state
+	resp.Diagnostics.Append(resp.Private.SetKey(ctx, credentialPathsKey, credentialPaths)...)
 	diags = resp.State.Set(ctx, &plan)
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
@@ -344,4 +442,102 @@ func (r *dataIntegrationResource) ImportState(ctx context.Context, req resource.
 	// Set the type and id attributes
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("type"), integrationType)...)
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), integrationID)...)
+}
+
+// addCredentials returns config with each credential set at its path.
+func addCredentials(config string, credentials map[string]string) (string, error) {
+	if len(credentials) == 0 {
+		return config, nil
+	}
+	root, err := decodeConfig(config)
+	if err != nil {
+		return "", fmt.Errorf("`config` must be a JSON object to add credentials to it: %w", err)
+	}
+	for _, credentialPath := range slices.Sorted(maps.Keys(credentials)) {
+		keys := strings.Split(credentialPath, ".")
+		object, name := root, keys[len(keys)-1]
+		for _, key := range keys[:len(keys)-1] {
+			if _, ok := object[key]; !ok {
+				object[key] = map[string]any{}
+			}
+			child, ok := object[key].(map[string]any)
+			if !ok {
+				return "", fmt.Errorf("can't add %q to `config`: %q is not an object there", credentialPath, key)
+			}
+			object = child
+		}
+		if _, ok := object[name]; ok {
+			return "", fmt.Errorf("%q is set in both `config` and `credentials`: remove it from `config`", credentialPath)
+		}
+		object[name] = credentials[credentialPath]
+	}
+	encoded, err := json.Marshal(root)
+	return string(encoded), err
+}
+
+// hideCredentials returns the config to keep in the state for the one that the API returned. It leaves out the values at
+// credentialPaths, and a credential that was written in config itself stays as it was written. So only a change that was
+// made outside of Terraform differs from written, the config in the state until now.
+func hideCredentials(returned, written string, credentialPaths []string) string {
+	returnedConfig, err := decodeConfig(returned)
+	if err != nil {
+		return returned
+	}
+	writtenConfig, err := decodeConfig(written)
+	if err != nil {
+		return returned // an import has no config yet
+	}
+	if !hideIn(returnedConfig, writtenConfig, "", credentialPaths) {
+		return returned
+	}
+	if reflect.DeepEqual(returnedConfig, writtenConfig) {
+		return written
+	}
+	encoded, err := json.Marshal(returnedConfig)
+	if err != nil {
+		return written
+	}
+	return string(encoded)
+}
+
+// hideIn does the work of hideCredentials for one object, and reports whether it changed returned.
+func hideIn(returned, written map[string]any, prefix string, credentialPaths []string) bool {
+	changed := false
+	for key, value := range returned {
+		writtenValue, isWritten := written[key]
+		switch value := value.(type) {
+		case map[string]any:
+			writtenObject, _ := writtenValue.(map[string]any)
+			if hideIn(value, writtenObject, prefix+key+".", credentialPaths) {
+				changed = true
+				if len(value) == 0 && !isWritten {
+					delete(returned, key) // addCredentials added it
+				}
+			}
+		case string:
+			typed, _ := writtenValue.(string)
+			switch {
+			case slices.Contains(credentialPaths, prefix+key):
+				delete(returned, key)
+				changed = true
+			case strings.HasPrefix(value, linkedSecretRefPrefix) && typed != "" && !strings.HasPrefix(typed, secretRefPrefix):
+				returned[key] = typed
+				changed = true
+			}
+		}
+	}
+	return changed
+}
+
+func decodeConfig(config string) (map[string]any, error) {
+	decoder := json.NewDecoder(strings.NewReader(config))
+	decoder.UseNumber() // a large number must not change
+	var decoded map[string]any
+	if err := decoder.Decode(&decoded); err != nil {
+		return nil, err
+	}
+	if decoded == nil {
+		return nil, errors.New("it is null")
+	}
+	return decoded, nil
 }

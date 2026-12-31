@@ -40,17 +40,41 @@ An integration runs in the groundcover backend unless you set `cluster` to the n
 your groundcover clusters, in which case the cluster-level integrations agent runs it instead.
 Run it from a cluster when the target is only reachable from inside your network.
 
-### Secrets in `config`
+### Credentials
 
 `config` is stored in Terraform state verbatim, and the provider does not mark it sensitive,
-so a literal password written into it is persisted in plaintext there. Reference the credential
-instead — a `secretRef` string that is resolved when the integration collects. There are two
-forms:
+so a literal password written into it is persisted in plaintext there. Where to put a password,
+token or key depends on where the integration runs:
 
-| Form | Resolved against | Requires `cluster` |
-|---|---|---|
-| `secretRef::store::<id>` | the groundcover secret store. Create the secret with [`groundcover_secret`](./secret) and pass its `id` straight through — the attribute already carries the `secretRef::store::` prefix, so do not add one | no |
-| `secretRef::k8s::<namespace>::<secret-name>::<key>` | a Kubernetes Secret, read through the Kubernetes API by the agent running the integration. Create that Secret in the cluster yourself | **yes** |
+| The integration runs in | Use |
+|---|---|
+| the groundcover backend (no `cluster`) | `credentials`, with the value itself |
+| a cluster (`cluster` is set) | a `secretRef::k8s::<namespace>::<secret-name>::<key>` string in `config`. It refers to a Kubernetes Secret that you create in that cluster, and the agent that runs the integration reads it |
+
+Each key of `credentials` is the path of a value in `config`, and `config` leaves that value out:
+
+```terraform
+resource "groundcover_dataintegration" "example" {
+  type = "postgresqldbm"
+  config = jsonencode({
+    # ...
+    authentication = { basicAuth = { username = "groundcover" } }
+  })
+  credentials         = { "authentication.basicAuth.password" = var.db_password }
+  credentials_version = 1
+}
+```
+
+- `credentials` is [write-only](https://developer.hashicorp.com/terraform/language/manage-sensitive-data/write-only)
+  and needs Terraform 1.11 or later. Its values are in neither the state nor the plan. Declare the
+  variable with `ephemeral = true` to keep it out of the plan too.
+- Terraform can't see that a write-only value changed. To send a new password, change
+  `credentials_version` as well. Any other change to the resource also sends the current values.
+- You don't need a [`groundcover_secret`](./secret) for these values. groundcover stores each one as a
+  secret that only this integration can use. An older groundcover backend stores it in the
+  integration's configuration instead.
+- Terraform doesn't notice when someone changes the password in the groundcover app. After an
+  import, `config` in the state is what the API returns, until the next apply.
 
 ## Common `config` keys
 
@@ -91,6 +115,14 @@ provider "groundcover" {
   # api_key can be set via the GROUNDCOVER_API_KEY environment variable
   # backend_id can be set via the GROUNDCOVER_BACKEND_ID environment variable
   # api_url can be set via the GROUNDCOVER_API_URL environment variable (optional)
+}
+
+# The password that the examples below pass in `credentials`. Set it with
+# TF_VAR_integration_password, for example from the secret store of your CI.
+variable "integration_password" {
+  type      = string
+  sensitive = true
+  ephemeral = true # keeps it out of Terraform's plan and state
 }
 
 # Example: AWS DataIntegration (consolidated)
@@ -362,12 +394,12 @@ EOT
     authentication = {
       basicAuth = {
         username = "prometheus-user"
-        # refer to groundcover_secret to create a secret
-        password = "secretRef::store::d1fc037f11f8ce58"
       }
     }
   })
-  is_paused = false
+  credentials         = { "authentication.basicAuth.password" = var.integration_password }
+  credentials_version = 1
+  is_paused           = false
 }
 
 # Example: Prometheus HTTPs Target Discovery
@@ -394,11 +426,9 @@ resource "groundcover_dataintegration" "prometheus_discovery_example" {
     httpDiscovery = {
       url = "https://cloud.mongodb.com/prometheus/v1.0/groups/example"
 
-      # Please refer to the groundcover_secret doc on how to create a secret
       authentication = { # Authentication for the discovery endpoint
         basicAuth = {
           username = "prom_user_6909b9ab19480f045c1f2eca"
-          password = "secretRef::store::5219731e4bc798eb"
         }
       }
     }
@@ -415,7 +445,6 @@ resource "groundcover_dataintegration" "prometheus_discovery_example" {
     authentication = { # Authentication for scraping discovered targets
       basicAuth = {
         username = "prom_user_6909b9ab19480f045c1f2eca"
-        password = "secretRef::store::15e1b4b9c0ce0a45"
       }
     }
 
@@ -441,7 +470,12 @@ EOT
     }
   })
 
-  is_paused = false
+  credentials = {
+    "authentication.basicAuth.password"               = var.integration_password
+    "httpDiscovery.authentication.basicAuth.password" = var.integration_password
+  }
+  credentials_version = 1
+  is_paused           = false
 }
 
 # Example: MongoDB Atlas
@@ -468,11 +502,9 @@ resource "groundcover_dataintegration" "mongodb_atlas_example" {
     httpDiscovery = {
       url = "https://cloud.mongodb.com/prometheus/v1.0/groups/example/discovery"
 
-      # Please refer to the groundcover_secret doc on how to create a secret
       authentication = { # Authentication for the discovery endpoint
         basicAuth = {
           username = "prom_user_6909b9ab19480f045c1f2eca"
-          password = "secretRef::store::5219731e4bc798eb"
         }
       }
     }
@@ -489,7 +521,6 @@ resource "groundcover_dataintegration" "mongodb_atlas_example" {
     authentication = { # Authentication for scraping discovered targets
       basicAuth = {
         username = "prom_user_6909b9ab19480f045c1f2eca"
-        password = "secretRef::store::15e1b4b9c0ce0a45"
       }
     }
 
@@ -513,7 +544,12 @@ EOT
     }
   })
 
-  is_paused = false
+  credentials = {
+    "authentication.basicAuth.password"               = var.integration_password
+    "httpDiscovery.authentication.basicAuth.password" = var.integration_password
+  }
+  credentials_version = 1
+  is_paused           = false
 }
 
 # Example: RabbitMQ
@@ -555,7 +591,6 @@ resource "groundcover_dataintegration" "rabbitmq_example" {
     authentication = {
       basicAuth = {
         username = "prom_user_6909b9ab19480f045c1f2eca"
-        password = "secretRef::store::15e1b4b9c0ce0a45"
       }
     }
 
@@ -579,7 +614,9 @@ EOT
     }
   })
 
-  is_paused = false
+  credentials         = { "authentication.basicAuth.password" = var.integration_password }
+  credentials_version = 1
+  is_paused           = false
 }
 
 # Example: Redis Cloud
@@ -627,8 +664,7 @@ resource "groundcover_dataintegration" "rediscloud_example" {
 
     authentication = {
       headerAuth = {
-        key   = "bearer_token"
-        value = "secretRef::store::15e1b4b9c0ce0a45"
+        key = "bearer_token"
       }
     }
 
@@ -652,7 +688,9 @@ EOT
     }
   })
 
-  is_paused = false
+  credentials         = { "authentication.headerAuth.value" = var.integration_password }
+  credentials_version = 1
+  is_paused           = false
 }
 
 # Example: ClickHouse database monitoring
@@ -663,8 +701,8 @@ resource "groundcover_dataintegration" "clickhouse_dbm" {
 
   # Runs the integration from this groundcover cluster's integrations agent instead of the
   # backend. Required here because the password below is a secretRef::k8s:: reference, which
-  # only the cluster-level agent can resolve. Drop `cluster` and use a secretRef::store::<id>
-  # password instead to run the integration in the backend.
+  # only the cluster-level agent can resolve. To run the integration in the backend instead,
+  # drop `cluster` and set the password in `credentials`.
   cluster   = "production-cluster"
   is_paused = false
 
@@ -688,8 +726,7 @@ resource "groundcover_dataintegration" "clickhouse_dbm" {
 
         # Refers to an existing Kubernetes secret in the cluster set above, as
         # secretRef::k8s::<namespace>::<secret-name>::<key>. Create that secret in the
-        # cluster yourself. The groundcover_secret resource is not used here - it produces
-        # a secretRef::store::<id> reference instead.
+        # cluster yourself.
         password = "secretRef::k8s::groundcover::groundcover-clickhouse::admin-password"
       }
     }
@@ -783,12 +820,12 @@ EOT
     authentication = {
       basicAuth = {
         username = "clickhouse-user"
-        # refer to groundcover_secret to create a secret
-        password = "secretRef::store::d1fc037f11f8ce58"
       }
     }
   })
-  is_paused = false
+  credentials         = { "authentication.basicAuth.password" = var.integration_password }
+  credentials_version = 1
+  is_paused           = false
 }
 
 # Example: MySQL database monitoring
@@ -829,8 +866,8 @@ resource "groundcover_dataintegration" "postgresql_dbm" {
 
   # Runs the integration from this groundcover cluster's integrations agent instead of the
   # backend. Required here because the password below is a secretRef::k8s:: reference, which
-  # only the cluster-level agent can resolve. Drop `cluster` and use a secretRef::store::<id>
-  # password instead to run the integration in the backend.
+  # only the cluster-level agent can resolve. To run the integration in the backend instead,
+  # drop `cluster` and set the password in `credentials`.
   cluster   = "production-cluster"
   is_paused = false
 
@@ -853,8 +890,7 @@ resource "groundcover_dataintegration" "postgresql_dbm" {
 
         # Refers to an existing Kubernetes secret in the cluster set above, as
         # secretRef::k8s::<namespace>::<secret-name>::<key>. Create that secret in the
-        # cluster yourself. The groundcover_secret resource is not used here - it produces
-        # a secretRef::store::<id> reference instead.
+        # cluster yourself.
         password = "secretRef::k8s::groundcover::groundcover-postgresql::admin-password"
       }
     }
@@ -943,12 +979,12 @@ EOT
     authentication = {
       basicAuth = {
         username = "postgresql-user"
-        # refer to groundcover_secret to create a secret
-        password = "secretRef::store::d1fc037f11f8ce58"
       }
     }
   })
-  is_paused = false
+  credentials         = { "authentication.basicAuth.password" = var.integration_password }
+  credentials_version = 1
+  is_paused           = false
 }
 
 # Example: Confluent Cloud
@@ -956,7 +992,7 @@ EOT
 # itself, so metricsPath, staticTargets and httpDiscovery must not be set - a config that sets
 # any of them is rejected. scheme may be omitted or set to "https"; any other value is rejected.
 # Authentication is required: a Confluent Cloud API key as the username and its secret as
-# the password. Create the secret with groundcover_secret and pass its id.
+# the password.
 resource "groundcover_dataintegration" "confluent_example" {
   type = "confluentscrape"
 
@@ -982,8 +1018,6 @@ resource "groundcover_dataintegration" "confluent_example" {
     authentication = {
       basicAuth = {
         username = "CONFLUENT_API_KEY"
-        # refer to groundcover_secret to create a secret
-        password = "secretRef::store::d1fc037f11f8ce58"
       }
     }
 
@@ -991,7 +1025,9 @@ resource "groundcover_dataintegration" "confluent_example" {
       extraLabels = { env = "prod" }
     }
   })
-  is_paused = false
+  credentials         = { "authentication.basicAuth.password" = var.integration_password }
+  credentials_version = 1
+  is_paused           = false
 }
 
 # Example: AWS Cost and Usage Report (CUR 2.0)
@@ -1325,12 +1361,16 @@ rejected. `scheme` may be omitted or set to `https`; any other value is rejected
 
 ### Required
 
-- `config` (String) The JSON configuration for the data integration, as a string - build it with `jsonencode`. Its structure depends on `type` and is validated by the API on create and update, so an invalid configuration surfaces as an apply error.
+- `config` (String) The JSON configuration for the data integration, as a string - build it with `jsonencode`. Its structure depends on `type` and is validated by the API on create and update, so an invalid configuration surfaces as an apply error. It is stored in Terraform state as plain text, so set passwords, tokens and keys in `credentials` instead.
 - `type` (String) The type of data integration, for example `aws`, `cloudwatch`, `gcpmetrics`, `azuremetrics`, `prometheusscrape`, `clickhousedbm` or `postgresqldbm`. See the supported types table in the documentation. Changing this forces a new integration to be created, which assigns a new `id`.
 
 ### Optional
 
+> **NOTE**: [Write-only arguments](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments) are supported in Terraform 1.11 and later.
+
 - `cluster` (String) The groundcover cluster that runs the data integration. If unspecified, it runs in the groundcover backend. Set it to run the integration from the cluster-level integrations agent instead - required when `config` uses a `secretRef::k8s::<namespace>::<secret-name>::<key>` reference, since only the agent can read Kubernetes secrets. Changing this forces a new integration to be created, which assigns a new `id`.
+- `credentials` (Map of String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) The passwords, tokens and keys of the data integration, which the provider adds to `config`. Each key is the path of the value in `config`, for example `authentication.basicAuth.password`, and `config` must not set it too. Write-only: the values are never stored in Terraform state or plan, so also change `credentials_version` when a value changes. Requires Terraform 1.11 or later. Can't be used with `cluster`.
+- `credentials_version` (Number) Change this number to send new values of `credentials`. Terraform can't see that a write-only value changed.
 - `is_paused` (Boolean) Whether the data integration is paused. Default: `false`.
 
 ### Read-Only
